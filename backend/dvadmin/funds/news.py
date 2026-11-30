@@ -373,6 +373,36 @@ def _normalize_summary(text: str) -> str:
     return "\n\n".join(parts)[:1200]
 
 
+def _pick_balanced(rows: list[dict], cap: int) -> list[dict]:
+    """按来源轮询取样，避免排序靠后的源被 items[:cap] 整体截掉。"""
+    if cap <= 0:
+        return []
+    groups: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for it in rows:
+        name = str(it.get("src_name") or "")
+        if name not in groups:
+            groups[name] = []
+            order.append(name)
+        groups[name].append(it)
+
+    picked: list[dict] = []
+    round_idx = 0
+    while len(picked) < cap:
+        added = False
+        for name in order:
+            bucket = groups[name]
+            if round_idx < len(bucket):
+                picked.append(bucket[round_idx])
+                added = True
+                if len(picked) >= cap:
+                    break
+        if not added:
+            break
+        round_idx += 1
+    return picked
+
+
 def synthesize(items: list[dict], date_str: str) -> dict:
     """返回 {title, summary, brief_md, brief_error}。
 
@@ -382,8 +412,8 @@ def synthesize(items: list[dict], date_str: str) -> dict:
     def _slim(rows: list[dict]) -> list[dict]:
         return [{k: (it.get(k) or "") for k in ("src_name", "title", "summary", "time", "url")} for it in rows]
 
-    slim = _slim(items[:60])
-    small_slim = _slim(items[:30])
+    slim = _slim(_pick_balanced(items, 60))
+    small_slim = _slim(_pick_balanced(items, 30))
     news_json = json.dumps(slim, ensure_ascii=False)[:30000]
     small_news_json = json.dumps(small_slim, ensure_ascii=False)[:18000]
 
