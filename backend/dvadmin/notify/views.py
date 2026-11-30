@@ -34,7 +34,7 @@ class NotifyScheduleView(APIView):
         minute = NotifyConfig._runtime_notify_minute()
         row = SystemConfig.objects.filter(key="notify_send_hour").first()
         source = "db" if row is not None and row.value is not None else "env"
-        tz = getattr(settings, "CELERY_TIMEZONE", "Asia/Bangkok") or "Asia/Bangkok"
+        tz = getattr(settings, "CELERY_TIMEZONE", None) or getattr(settings, "TIME_ZONE", "Asia/Shanghai")
         env_default = int(getattr(settings, "NOTIFY_SEND_HOUR", 9) or 9)
         dedup_row = SystemConfig.objects.filter(key="reminder_dedup").first()
         dedup = bool(dedup_row is not None and dedup_row.value is not None

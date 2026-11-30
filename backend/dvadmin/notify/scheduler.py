@@ -9,7 +9,7 @@
 - 每个 worker 进程在 app ready 时启动一个守护线程, 每 interval 秒 tick 一次。
 - tick 用 PostgreSQL advisory lock(pg_try_advisory_lock) 做跨进程单例: 任意时刻只有
   一个 worker 能进入「检查是否到点 + 执行」, 防止多 worker 重复发送。
-- 到点判断: 读取 SystemConfig('notify_send_hour/minute') 与 Asia/Bangkok 当前时间,
+- 到点判断: 读取 SystemConfig('notify_send_hour/minute') 与 settings.TIME_ZONE 当前时间,
   命中且当天尚未执行(SystemConfig('notify_last_run_date'))则触发 daily_notify_task。
 - 改了 hour/minute -> interval 内下一次 tick 即读新值, 无需重启进程。
 
@@ -25,7 +25,6 @@ from zoneinfo import ZoneInfo
 logger = logging.getLogger("dvadmin.notify.scheduler")
 
 _ADVISORY_LOCK_KEY = 0x44414  # 任意固定整数作为「每日提醒」跨进程锁 key
-_TZ_BANGKOK = ZoneInfo("Asia/Bangkok")
 
 _default_interval = float(os.environ.get("DVADMIN_NOTIFY_SCHEDULER_INTERVAL", "20") or 20)
 
@@ -35,11 +34,11 @@ _stop_evt = threading.Event()
 _thread = None
 
 
-def _bangkok_now():
-    """Asia/Bangkok 当前 datetime"""
-    from django.utils import timezone as dj_tz
-    now_utc = datetime.now(timezone.utc)
-    return now_utc.astimezone(_TZ_BANGKOK)
+def _local_now():
+    """按 Django TIME_ZONE 返回当前 datetime。"""
+    from django.conf import settings
+    tz = ZoneInfo(getattr(settings, "TIME_ZONE", "Asia/Shanghai") or "Asia/Shanghai")
+    return datetime.now(timezone.utc).astimezone(tz)
 
 
 def _try_acq_lock():
@@ -71,7 +70,7 @@ def _release_lock(connection):
 def _should_dispatch(today):
     """
     判断此刻是否到「每日提醒时间」且今天还没执行过。
-    today: Asia/Bangkok 当天 date
+    today: 应用时区当天 date
     返回 None 或 (hour, minute)
     """
     from dvadmin.notify.apps import NotifyConfig
@@ -104,7 +103,7 @@ def _tick():
     1. 尝试获取 advisory lock(拿不到 = 其他 worker 在执行, 跳过)
     2. 判断是否到点 -> 到点则执行 daily_notify_task(独立线程, 不阻塞循环)
     """
-    now = _bangkok_now()
+    now = _local_now()
     today = now.date()
 
     conn, got = _try_acq_lock()
@@ -119,7 +118,7 @@ def _tick():
         if (now.hour, now.minute) != (hour, minute):
             return
 
-        logger.info("[内置调度] 到达发送时间 %02d:%02d (Bangkok), 触发今日提醒", hour, minute)
+        logger.info("[内置调度] 到达发送时间 %02d:%02d, 触发今日提醒", hour, minute)
         _mark_done(today)
 
         # 在独立线程执行, 避免长任务阻塞 future ticks / 其它 worker
@@ -137,8 +136,10 @@ def _tick():
 
 
 def _loop():
+    from django.conf import settings
     interval = _default_interval
-    logger.info("[内置调度] 每日提醒调度器启动, interval=%ss, tz=Asia/Bangkok", interval)
+    logger.info("[内置调度] 每日提醒调度器启动, interval=%ss, tz=%s", interval,
+                getattr(settings, "TIME_ZONE", "Asia/Shanghai"))
     while not _stop_evt.is_set():
         try:
             _tick()

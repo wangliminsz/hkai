@@ -84,7 +84,7 @@ class AIConfigView(APIView):
 PROMPT_TEMPLATE = """你是一个房源录入助手。用户会用一两句话描述想添加的租房房源(可能中英泰混合)。
 请把以下信息整理成 JSON, 只返回 JSON, 不要任何解释/markdown。
 
-重要参考: 今天是 {today}(Asia/Bangkok 泰国日期)。用户说的「今年/明年/本月/下月/今天」等相对词, 一律按今天推算成准确日期。
+重要参考: 今天是 {today}(应用时区日期)。用户说的「今年/明年/本月/下月/今天」等相对词, 一律按今天推算成准确日期。
 
 字段(JSON key 固定):
 - name: 房间名(尽量填写; 没提到就用空字符串)
@@ -107,11 +107,13 @@ PROMPT_TEMPLATE = """你是一个房源录入助手。用户会用一两句话�
 输出 JSON:"""
 
 
-def _bangkok_today():
-    """Asia/Bangkok 今天日期字符串, 供 LLM 推算"今年/明年"等相对词"""
+def _local_today():
+    """按 Django TIME_ZONE 返回今天日期字符串, 供 LLM 推算"今年/明年"等相对词"""
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    return datetime.now(ZoneInfo("Asia/Bangkok")).strftime("%Y-%m-%d")
+    from django.conf import settings
+    tz = ZoneInfo(getattr(settings, "TIME_ZONE", "Asia/Shanghai") or "Asia/Shanghai")
+    return datetime.now(tz).strftime("%Y-%m-%d")
 
 
 class AIAssistView(APIView):
@@ -129,7 +131,7 @@ class AIAssistView(APIView):
             return ErrorResponse(msg=_("AI API Key is not configured"))
 
         try:
-            today = _bangkok_today()
+            today = _local_today()
             payload = {
                 "model": cfg["model"],
                 "messages": [{"role": "user", "content": PROMPT_TEMPLATE.format(text=text, today=today)}],

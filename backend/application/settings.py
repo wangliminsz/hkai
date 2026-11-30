@@ -160,7 +160,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "zh-hans"
 
-TIME_ZONE = "Asia/Bangkok"
+# 可在 conf/env.py 覆盖；env_server.py 生产环境同理
+TIME_ZONE = locals().get("TIME_ZONE", "Asia/Shanghai")
 
 USE_I18N = True
 
@@ -437,7 +438,8 @@ API_MODEL_MAP = {
 }
 
 DJANGO_CELERY_BEAT_TZ_AWARE = False
-CELERY_TIMEZONE = "Asia/Bangkok"  # celery 时区问题(泰国时间; 每日提醒以泰国 09:00 为准)
+# 默认跟随 Django TIME_ZONE；需要单独指定时可在 conf/env.py 设 CELERY_TIMEZONE
+CELERY_TIMEZONE = locals().get("CELERY_TIMEZONE", TIME_ZONE)
 # 未显式指定 queue 的任务(.delay())统一进 default 队列；deploy/install.sh 会起一个 default worker
 CELERY_TASK_DEFAULT_QUEUE = "default"
 
@@ -450,7 +452,7 @@ MIGRATION_MODULES = {"django_celery_results": None}
 # ================================================= #
 # 说明: 定时任务使用 django_celery_beat 的 DatabaseScheduler,
 #       定义在 DB 表 django_celery_beat_periodictask。
-#       每日提醒时间由 conf/env.py 的 NOTIFY_SEND_HOUR(泰国时间) 控制,
+#       每日提醒时间由 conf/env.py 的 NOTIFY_SEND_HOUR(应用时区, 默认上海) 控制,
 #       后端启动时由 dvadmin.notify.apps.NotifyConfig.ready() 自动同步到 DB。
 #       (settings 里的 CELERY_BEAT_SCHEDULE 已废弃删除, 避免与 DB 双份导致重复发送)
 # 静态页面压缩
