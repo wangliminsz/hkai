@@ -10,6 +10,7 @@ import concurrent.futures
 import os
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
+from urllib.parse import urljoin
 import subprocess
 
 # Windows console defaults to cp936/GBK; force UTF-8 so Chinese JSON output isn't mangled.
@@ -359,6 +360,78 @@ def fetch_tencent(limit=5, keyword=None):
             })
         return filter_items(items, keyword)[:limit]
     except: return []
+
+def fetch_hkfi(limit=10, keyword=None):
+    """香港保险业联会 (HKFI) 新闻稿。
+
+    官网为 Framer 站点，没有 RSS；从简体新闻稿列表页解析标题/日期/链接。
+    """
+    date_re = re.compile(r'^\d{1,2}/\d{1,2}/\d{4}$')
+    page = "https://www.hkfi.org.hk/zh-cn/media-release"
+    try:
+        response = requests.get(page, headers=HEADERS, timeout=20)
+        response.raise_for_status()
+        response.encoding = response.apparent_encoding or 'utf-8'
+    except Exception as e:
+        print(f"HKFI fetch failed: {e}", file=sys.stderr)
+        return []
+
+    soup = BeautifulSoup(response.text, 'html.parser')
+    items = []
+    seen = set()
+    target = max(limit, 1) * 4
+    for a in soup.select('a[href*="/media-release/"]'):
+        href = a.get('href') or ""
+        if href.rstrip('/').endswith('media-release'):
+            continue
+        node, title, date = a, "", ""
+        # 向上找同时包含“日期 + 标题”的祖先块，兼容 Framer 生成的多层结构
+        for _ in range(7):
+            node = node.parent
+            if node is None:
+                break
+            h6s = node.find_all('h6')
+            date_text = next((h.get_text(strip=True) for h in h6s
+                              if date_re.match(h.get_text(strip=True))), "")
+            if not date_text:
+                continue
+            date = date_text
+            for h in h6s:
+                text = h.get_text(strip=True)
+                if text and not date_re.match(text) and text not in ('瀏覽更多', '浏览更多'):
+                    title = text
+                    break
+            if title:
+                break
+
+        if not title:
+            continue
+        url = urljoin(page, href.split('?')[0])
+        if url in seen:
+            continue
+        seen.add(url)
+        try:
+            d, m, y = date.split('/')
+            iso_date = f"{int(y):04d}-{int(m):02d}-{int(d):02d}"
+        except Exception:
+            iso_date = date
+        items.append({
+            "source": "HKFI",
+            "title": title,
+            "url": url,
+            "time": iso_date,
+            "heat": "",
+            "summary": "",
+        })
+        if len(items) >= target:
+            break
+
+    if keyword:
+        terms = [t.strip().lower() for t in keyword.split(',') if t.strip()]
+        if terms:
+            items = [it for it in items
+                     if any(t in (it['title'] + it.get('summary', '')).lower() for t in terms)]
+    return items[:limit]
 
 def fetch_wallstreetcn(limit=5, keyword=None):
     try:
@@ -859,6 +932,8 @@ def main():
         'hackernews': fetch_hackernews, 'weibo': fetch_weibo, 'github': fetch_github,
         '36kr': fetch_36kr, 'v2ex': fetch_v2ex, 'tencent': fetch_tencent,
         'wallstreetcn': fetch_wallstreetcn, 'producthunt': fetch_producthunt,
+        # Hong Kong insurance
+        'hkfi': fetch_hkfi,
         # Aggregates
         'huggingface': fetch_huggingface_papers,
         'ai_newsletters': fetch_ai_newsletters, 'podcasts': fetch_podcasts,

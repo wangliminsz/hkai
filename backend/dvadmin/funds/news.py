@@ -28,6 +28,7 @@ BUILTIN_KEYS = {
     "v2ex", "lobsters", "devto", "sspai", "infoq_cn", "arxiv", "aihot", "tldr_ai",
     "import_ai", "international", "bbc_top", "bbc_world", "bbc_chinese",
     "guardian_world", "aljazeera", "france24", "reuters", "huggingface", "ai_newsletters",
+    "hkfi",
 }
 
 BUILTIN_LABELS = {
@@ -36,7 +37,7 @@ BUILTIN_LABELS = {
     "v2ex": "V2EX", "reuters": "Reuters", "bbc_top": "BBC", "bbc_chinese": "BBC 中文",
     "guardian_world": "The Guardian", "aljazeera": "Al Jazeera", "france24": "France 24",
     "aihot": "AIHOT", "tldr_ai": "TLDR AI", "import_ai": "Import AI", "arxiv": "arXiv",
-    "huggingface": "Hugging Face",
+    "huggingface": "Hugging Face", "hkfi": "香港保险业联会",
 }
 
 
@@ -54,6 +55,19 @@ def _coerce_items(data):
                 out.extend(v)
         return out
     return []
+
+
+def _filter_by_keywords(items: list[dict], keywords: str) -> list[dict]:
+    """用子串匹配过滤 RSS 条目，兼容中文关键词（\\b 对中文无效）。"""
+    terms = [t.strip().lower() for t in (keywords or "").split(",") if t.strip()]
+    if not terms:
+        return items
+    out = []
+    for it in items:
+        text = f"{it.get('title') or ''} {it.get('summary') or ''}".lower()
+        if any(t in text for t in terms):
+            out.append(it)
+    return out
 
 
 def fetch_builtin(key: str, limit: int = 15, keywords: str = "") -> list[dict]:
@@ -83,10 +97,13 @@ def collect(sources) -> tuple[list[dict], list[str]]:
         display = src.name or BUILTIN_LABELS.get(value, value)
         labels.append(display)
         try:
+            limit = src.limit or 10
             if kind == "builtin":
-                rows = fetch_builtin(value, src.limit or 10, src.keywords or "")
+                rows = fetch_builtin(value, limit, src.keywords or "")
             else:
-                rows = fetch_rss(value, display, src.limit or 10)
+                fetch_limit = limit * 3 if (src.keywords or "").strip() else limit
+                rows = fetch_rss(value, display, fetch_limit)
+                rows = _filter_by_keywords(rows, src.keywords)[:limit]
         except Exception as exc:  # noqa: BLE001
             logger.warning("[NEWS] source %s failed: %s", display, exc)
             rows = []

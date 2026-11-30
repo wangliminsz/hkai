@@ -9,6 +9,7 @@ SEED = [
     ("36氪", "builtin", "36kr", 20, 2),
     ("腾讯新闻", "builtin", "tencent", 15, 3),
     ("Hacker News", "builtin", "hackernews", 10, 4),
+    ("香港保险业联会", "builtin", "hkfi", 10, 6),
 ]
 
 

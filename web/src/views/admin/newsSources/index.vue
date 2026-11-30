@@ -85,6 +85,7 @@ const BUILTIN = [
 	'lobsters', 'devto', 'sspai', 'infoq_cn',
 	'reuters', 'bbc_top', 'bbc_world', 'bbc_chinese', 'guardian_world', 'aljazeera', 'france24',
 	'aihot', 'tldr_ai', 'import_ai', 'arxiv', 'huggingface', 'international', 'ai_newsletters',
+	'hkfi',
 ];
 const list = ref<any[]>([]);
 const loading = ref(false);
