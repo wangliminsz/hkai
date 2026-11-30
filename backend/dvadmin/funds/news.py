@@ -28,7 +28,7 @@ BUILTIN_KEYS = {
     "v2ex", "lobsters", "devto", "sspai", "infoq_cn", "arxiv", "aihot", "tldr_ai",
     "import_ai", "international", "bbc_top", "bbc_world", "bbc_chinese",
     "guardian_world", "aljazeera", "france24", "reuters", "huggingface", "ai_newsletters",
-    "hkfi",
+    "hkfi", "aia", "prudential", "axa", "yflife", "yflife_news",
 }
 
 BUILTIN_LABELS = {
@@ -38,6 +38,8 @@ BUILTIN_LABELS = {
     "guardian_world": "The Guardian", "aljazeera": "Al Jazeera", "france24": "France 24",
     "aihot": "AIHOT", "tldr_ai": "TLDR AI", "import_ai": "Import AI", "arxiv": "arXiv",
     "huggingface": "Hugging Face", "hkfi": "香港保险业联会",
+    "aia": "友邦香港", "prudential": "保诚香港", "axa": "AXA 安盛", "yflife": "万通保险",
+    "yflife_news": "万通保险新闻稿",
 }
 
 

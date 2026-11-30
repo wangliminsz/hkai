@@ -57,6 +57,19 @@ def filter_items(items, keyword=None):
     regex = r'(?i)(' + pattern + r')'
     return [item for item in items if re.search(regex, item['title'])]
 
+
+def filter_items_substring(items, keyword=None):
+    """Substring keyword filter that also works for Chinese (\\b fails on CJK)."""
+    terms = [t.strip().lower() for t in (keyword or '').split(',') if t.strip()]
+    if not terms:
+        return items
+    out = []
+    for item in items:
+        text = f"{item.get('title') or ''} {item.get('summary') or ''}".lower()
+        if any(t in text for t in terms):
+            out.append(item)
+    return out
+
 def fetch_url_content(url):
     """
     Fetches the content of a URL and extracts text from paragraphs.
@@ -426,12 +439,253 @@ def fetch_hkfi(limit=10, keyword=None):
         if len(items) >= target:
             break
 
-    if keyword:
-        terms = [t.strip().lower() for t in keyword.split(',') if t.strip()]
-        if terms:
-            items = [it for it in items
-                     if any(t in (it['title'] + it.get('summary', '')).lower() for t in terms)]
-    return items[:limit]
+    return filter_items_substring(items, keyword)[:limit]
+
+
+# --- Hong Kong insurer newsrooms (server-rendered listings) ---
+
+INSURER_NEWS_SOURCES = {
+    "aia": (
+        "友邦香港",
+        "https://www.aia.com.hk/zh-hk/about-aia/about-us/media-centre/press-releases",
+        r'/press-releases/\d{4}/',
+    ),
+    "prudential": (
+        "保诚香港",
+        "https://www.prudential.com.hk/tc/about-us/newsroom/",
+        r'/about-us/newsroom/[^/]+/?$',
+    ),
+}
+
+_INSURER_DATE_PATTERNS = (
+    re.compile(r'(\d{4})年(\d{1,2})月(\d{1,2})日'),
+    re.compile(r'(\d{1,2})-(\d{1,2})-(\d{4})'),
+    re.compile(r'(\d{4})[/-](\d{1,2})[/-](\d{1,2})'),
+)
+_INSURER_NOISE = ('了解更多', 'Read more', 'Read More')
+
+
+def _parse_insurer_date(text):
+    for idx, rx in enumerate(_INSURER_DATE_PATTERNS):
+        m = rx.search(text)
+        if not m:
+            continue
+        if idx == 0 or idx == 2:
+            y, mo, d = m.groups()
+        else:
+            d, mo, y = m.groups()
+        try:
+            return datetime(int(y), int(mo), int(d)).date(), m.group(0)
+        except ValueError:
+            continue
+    return None, ""
+
+
+def _fetch_insurer_listing(key, limit=10, keyword=None):
+    name, page, pattern = INSURER_NEWS_SOURCES[key]
+    try:
+        response = requests.get(page, headers=HEADERS, timeout=25)
+        response.raise_for_status()
+        response.encoding = response.apparent_encoding or 'utf-8'
+    except Exception as e:
+        print(f"{name} fetch failed: {e}", file=sys.stderr)
+        return []
+
+    soup = BeautifulSoup(response.text, 'html.parser')
+    seen = set()
+    items = []
+    for a in soup.find_all('a', href=True):
+        href = a['href']
+        if not re.search(pattern, href):
+            continue
+        url = urljoin(page, href.split('?')[0])
+        if url in seen:
+            continue
+        candidates = [a.get_text(' ', strip=True)]
+        node = a
+        for _ in range(5):
+            node = node.parent
+            if node is None:
+                break
+            candidates.append(node.get_text(' ', strip=True))
+        parsed = None
+        for text in candidates:
+            day, date_text = _parse_insurer_date(text)
+            if day:
+                parsed = (day, date_text, text)
+                break
+        if not parsed:
+            continue
+        day, date_text, text = parsed
+        seen.add(url)
+        title = text.replace(date_text, ' ')
+        for noise in _INSURER_NOISE:
+            title = title.replace(noise, ' ')
+        title = re.sub(r'\s+', ' ', title).strip(' -|')
+        if not title:
+            continue
+        items.append({
+            "source": name,
+            "title": title,
+            "url": url,
+            "time": day.isoformat(),
+            "heat": "",
+            "summary": "",
+        })
+
+    items.sort(key=lambda it: it['time'], reverse=True)
+    return filter_items_substring(items, keyword)[:limit]
+
+
+def fetch_aia(limit=10, keyword=None):
+    return _fetch_insurer_listing('aia', limit, keyword)
+
+
+def fetch_prudential(limit=10, keyword=None):
+    return _fetch_insurer_listing('prudential', limit, keyword)
+
+
+_AXA_ITEM_RE = re.compile(
+    r'\{"formattedDate":"([^"]+)","url":"(/zh/article/[^"]+)",'
+    r'"publishDate":"([^"]+)","title":"((?:[^"\\]|\\.)*)"'
+)
+
+
+def fetch_axa(limit=10, keyword=None):
+    """AXA 安盛新闻稿：列表页把文章数据嵌在前端 JSON payload 里。"""
+    name = "AXA 安盛"
+    year = datetime.now().year
+    seen = set()
+    items = []
+    for y in (year, year - 1):
+        page = f"https://www.axa.com.hk/zh/news-room/{y}"
+        try:
+            response = requests.get(page, headers=HEADERS, timeout=40)
+            response.raise_for_status()
+        except Exception as e:
+            print(f"AXA fetch {y} failed: {e}", file=sys.stderr)
+            continue
+        for m in _AXA_ITEM_RE.finditer(response.text):
+            url = urljoin(page, m.group(2))
+            if url in seen:
+                continue
+            seen.add(url)
+            try:
+                title = json.loads('"' + m.group(4) + '"')
+            except Exception:
+                title = m.group(4)
+            title = re.sub(r'\s+', ' ', title).strip()
+            if not title:
+                continue
+            items.append({
+                "source": name,
+                "title": title,
+                "url": url,
+                "time": m.group(3),
+                "heat": "",
+                "summary": "",
+            })
+
+    items.sort(key=lambda it: it['time'], reverse=True)
+    return filter_items_substring(items, keyword)[:limit]
+
+
+_YFLIFE_DATE_RE = re.compile(r'(\d{4})(\d{2})(\d{2})\d+\.(?:jpe?g|png|webp)', re.I)
+
+
+def fetch_yflife(limit=10, keyword=None):
+    """萬通保險 YF Life 網誌：服务端渲染，发布日期藏在图片路径里。"""
+    name = "万通保险"
+    page = "https://www.yflife.com/tc/blog/"
+    try:
+        response = requests.get(page, headers=HEADERS, timeout=25)
+        response.raise_for_status()
+        response.encoding = response.apparent_encoding or 'utf-8'
+    except Exception as e:
+        print(f"YF Life fetch failed: {e}", file=sys.stderr)
+        return []
+
+    soup = BeautifulSoup(response.text, 'html.parser')
+    seen = set()
+    items = []
+    for a in soup.find_all('a', href=True):
+        href = a['href']
+        if not re.match(r'^/tc/blog/[^/]+/?$', href):
+            continue
+        url = urljoin(page, href)
+        if url in seen:
+            continue
+        seen.add(url)
+
+        img = a.find('img')
+        title = a.get_text(' ', strip=True)
+        if not title and img:
+            title = img.get('alt', '')
+        title = re.sub(r'\s+', ' ', title).strip()
+        if not title:
+            continue
+
+        src = img.get('src', '') if img else ''
+        m = _YFLIFE_DATE_RE.search(src)
+        iso = f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
+        items.append({
+            "source": name,
+            "title": title,
+            "url": url,
+            "time": iso,
+            "heat": "",
+            "summary": "",
+        })
+
+    items.sort(key=lambda it: it['time'], reverse=True)
+    return filter_items_substring(items, keyword)[:limit]
+
+
+_YFLIFE_NEWS_DATE_RE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})(?:\s+\d{2}:\d{2}:\d{2})?\s*')
+
+
+def fetch_yflife_news(limit=10, keyword=None):
+    """萬通保險 YF Life 官方「新聞發佈」列表（简体）。"""
+    name = "万通保险新闻稿"
+    page = "https://www.yflife.com/sc/about-us/newsroom/"
+    try:
+        response = requests.get(page, headers=HEADERS, timeout=25)
+        response.raise_for_status()
+        response.encoding = response.apparent_encoding or 'utf-8'
+    except Exception as e:
+        print(f"YF Life newsroom fetch failed: {e}", file=sys.stderr)
+        return []
+
+    soup = BeautifulSoup(response.text, 'html.parser')
+    seen = set()
+    items = []
+    for a in soup.find_all('a', href=True):
+        href = a['href']
+        if not re.match(r'^/sc/about-us/newsroom/[^/]+/?$', href):
+            continue
+        url = urljoin(page, href)
+        if url in seen:
+            continue
+        text = re.sub(r'\s+', ' ', a.get_text(' ', strip=True)).strip()
+        m = _YFLIFE_NEWS_DATE_RE.match(text)
+        if not m:
+            continue
+        title = text[m.end():].strip()
+        if not title:
+            continue
+        seen.add(url)
+        items.append({
+            "source": name,
+            "title": title,
+            "url": url,
+            "time": f"{m.group(1)}-{m.group(2)}-{m.group(3)}",
+            "heat": "",
+            "summary": "",
+        })
+
+    items.sort(key=lambda it: it['time'], reverse=True)
+    return filter_items_substring(items, keyword)[:limit]
+
 
 def fetch_wallstreetcn(limit=5, keyword=None):
     try:
@@ -934,6 +1188,11 @@ def main():
         'wallstreetcn': fetch_wallstreetcn, 'producthunt': fetch_producthunt,
         # Hong Kong insurance
         'hkfi': fetch_hkfi,
+        'aia': fetch_aia,
+        'prudential': fetch_prudential,
+        'axa': fetch_axa,
+        'yflife': fetch_yflife,
+        'yflife_news': fetch_yflife_news,
         # Aggregates
         'huggingface': fetch_huggingface_papers,
         'ai_newsletters': fetch_ai_newsletters, 'podcasts': fetch_podcasts,

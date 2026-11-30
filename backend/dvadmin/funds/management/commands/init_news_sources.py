@@ -10,6 +10,11 @@ SEED = [
     ("腾讯新闻", "builtin", "tencent", 15, 3),
     ("Hacker News", "builtin", "hackernews", 10, 4),
     ("香港保险业联会", "builtin", "hkfi", 10, 6),
+    ("友邦香港", "builtin", "aia", 10, 7),
+    ("保诚香港", "builtin", "prudential", 10, 8),
+    ("AXA 安盛", "builtin", "axa", 10, 9),
+    ("万通保险", "builtin", "yflife", 10, 10),
+    ("万通保险新闻稿", "builtin", "yflife_news", 10, 11),
 ]
 
 
