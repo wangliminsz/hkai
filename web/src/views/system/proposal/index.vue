@@ -53,6 +53,9 @@
 					状态：<el-tag :type="tagType(job.status)" size="small" effect="dark">{{ statusLabel(job.status) }}</el-tag>
 					<span class="muted"> #{{ job.id }}</span>
 					<span v-if="job.portal" class="muted"> · {{ job.portal.name }}</span>
+					<span v-if="job.status === 'running'" class="muted"> · 已运行 {{ elapsedText(job.elapsed_seconds) }}</span>
+					<span v-else-if="job.status === 'queued'" class="muted"> · 等待开始</span>
+					<span v-else-if="job.finished_at" class="muted"> · 用时 {{ elapsedText(job.elapsed_seconds) }}</span>
 				</div>
 				<el-button
 					v-if="job.status === 'succeeded' && job.download_url"
@@ -66,7 +69,10 @@
 				</el-button>
 			</div>
 			<p v-if="job.error" class="err">{{ job.error }}</p>
-			<pre class="logs">{{ job.logs || '（等待日志…）' }}</pre>
+			<p v-if="job.status === 'running' && job.current_step" class="cur-step">
+				当前步骤：{{ stripPrefix(job.current_step) }}
+			</p>
+			<pre ref="logsRef" class="logs">{{ job.logs || '（等待日志…）' }}</pre>
 		</section>
 
 		<section class="card">
@@ -82,9 +88,26 @@
 					</template>
 				</el-table-column>
 				<el-table-column prop="text" label="客户资料" min-width="240" show-overflow-tooltip />
-				<el-table-column prop="created_at" label="时间" width="170" />
-				<el-table-column label="操作" width="100" align="center">
+				<el-table-column label="进度" min-width="260">
 					<template #default="{ row }">
+						<div class="prog">
+							<span class="prog-meta">
+								<template v-if="row.status === 'running'">已运行 {{ elapsedText(row.elapsed_seconds) }}</template>
+								<template v-else-if="row.status === 'queued'">等待 worker…</template>
+								<template v-else-if="row.status === 'succeeded'">用时 {{ elapsedText(row.elapsed_seconds) }}</template>
+								<template v-else>{{ elapsedText(row.elapsed_seconds) }}</template>
+							</span>
+							<el-tooltip v-if="(row.status === 'running' || row.status === 'queued') && row.current_step"
+								:content="row.current_step" placement="top">
+								<span class="prog-step">{{ stripPrefix(row.current_step) }}</span>
+							</el-tooltip>
+						</div>
+					</template>
+				</el-table-column>
+				<el-table-column prop="created_at" label="时间" width="170" />
+				<el-table-column label="操作" width="160" align="center">
+					<template #default="{ row }">
+						<el-button size="small" @click="showJob(row)">详情</el-button>
 						<el-button
 							v-if="row.status === 'succeeded' && row.download_url"
 							tag="a"
@@ -102,7 +125,7 @@
 </template>
 
 <script setup lang="ts" name="proposalGen">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, nextTick, onMounted, onUnmounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { getBaseURL } from '/@/utils/baseUrl';
 import { getPortals, getProducts, listJobs, createJob, getJob } from './api';
@@ -156,13 +179,24 @@ const submitting = ref(false);
 const loading = ref(false);
 const job = ref<any>(null);
 const history = ref<any[]>([]);
+const logsRef = ref<HTMLElement | null>(null);
 let timer: any = null;
+let histTimer: any = null;
 
 const LABELS: Record<string, string> = {
 	queued: '排队中', running: '生成中', needs_human: '需人工', succeeded: '已完成', failed: '失败',
 };
 const statusLabel = (s: string) => LABELS[s] || s;
 const tagType = (s: string) => ({ succeeded: 'success', running: 'primary', queued: 'info', needs_human: 'warning', failed: 'danger' } as any)[s] || 'info';
+const isActive = (row: any) => row?.status === 'queued' || row?.status === 'running';
+const elapsedText = (sec: number) => {
+	const s = Math.max(0, Number(sec) || 0);
+	const m = Math.floor(s / 60);
+	const r = s % 60;
+	return m ? `${m}分${r}秒` : `${r}秒`;
+};
+const stripPrefix = (line: string) =>
+	(line || '').replace(/^\[\d{2}:\d{2}:\d{2} \+\d{2}:\d{2} Δ\d{2}:\d{2}\]\s*/, '');
 
 const loadPortals = async () => {
 	try {
@@ -185,16 +219,36 @@ const loadProducts = async () => {
 	}
 };
 
-const loadHistory = async () => {
-	loading.value = true;
+const scrollLogs = () => {
+	nextTick(() => {
+		const el = logsRef.value;
+		if (el) el.scrollTop = el.scrollHeight;
+	});
+};
+
+const startHistPolling = () => {
+	if (histTimer) return;
+	histTimer = setInterval(async () => {
+		if (!history.value.some(isActive)) {
+			clearInterval(histTimer);
+			histTimer = null;
+			return;
+		}
+		await loadHistory(true);
+	}, 4000);
+};
+
+const loadHistory = async (silent = false) => {
+	if (!silent) loading.value = true;
 	try {
 		const res: any = await listJobs();
 		if (res.code === 2000) history.value = res.data || [];
 	} catch (e: any) {
-		ElMessage.error(e?.message || '加载历史失败');
+		if (!silent) ElMessage.error(e?.message || '加载历史失败');
 	} finally {
-		loading.value = false;
+		if (!silent) loading.value = false;
 	}
+	if (history.value.some(isActive)) startHistPolling();
 };
 
 const poll = () => {
@@ -209,6 +263,7 @@ const poll = () => {
 			const res: any = await getJob(job.value.id);
 			if (res.code === 2000) {
 				job.value = res.data;
+				scrollLogs();
 				if (job.value.status !== 'queued' && job.value.status !== 'running') {
 					clearInterval(timer);
 					timer = null;
@@ -219,6 +274,16 @@ const poll = () => {
 			/* ignore */
 		}
 	}, 2500);
+};
+
+const showJob = (row: any) => {
+	if (timer) {
+		clearInterval(timer);
+		timer = null;
+	}
+	job.value = row;
+	scrollLogs();
+	if (isActive(row)) poll();
 };
 
 const submit = async () => {
@@ -248,6 +313,7 @@ onMounted(async () => {
 });
 onUnmounted(() => {
 	if (timer) clearInterval(timer);
+	if (histTimer) clearInterval(histTimer);
 });
 </script>
 
@@ -378,6 +444,28 @@ onUnmounted(() => {
 		color: #f56c6c;
 		font-size: 13px;
 		margin: 8px 0 0;
+	}
+	.cur-step {
+		margin: 8px 0 0;
+		font-size: 12.5px;
+		color: #7db6ff;
+	}
+	.prog {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.prog-meta {
+		font-size: 12px;
+		color: var(--p-faint);
+	}
+	.prog-step {
+		font-size: 12px;
+		color: var(--p-muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.logs {
 		margin: 10px 0 0;

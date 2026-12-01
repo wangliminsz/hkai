@@ -77,6 +77,9 @@
           <span class="job-id">#{{ job.id }}</span>
           <StatusBadge :status="job.status" />
           <span v-if="job.portal?.name" class="faint small">{{ job.portal.name }}</span>
+          <span v-if="job.status === 'running'" class="faint small">已运行 {{ elapsedText(job.elapsed_seconds) }}</span>
+          <span v-else-if="job.status === 'queued'" class="faint small">等待开始</span>
+          <span v-else-if="job.finished_at" class="faint small">用时 {{ elapsedText(job.elapsed_seconds) }}</span>
         </div>
         <a
           v-if="job.status === 'succeeded' && job.download_url"
@@ -88,6 +91,9 @@
         </a>
       </div>
       <p v-if="job.error" class="err-text" style="margin-top: 8px">{{ job.error }}</p>
+      <p v-if="job.status === 'running' && job.current_step" class="cur-step">
+        当前步骤：{{ stripPrefix(job.current_step) }}
+      </p>
       <pre class="logs">{{ job.logs || '（等待日志…）' }}</pre>
     </section>
 
@@ -99,13 +105,17 @@
       <div v-if="!history.length" class="empty-box">暂无生成记录</div>
       <div v-else class="hist-list">
         <div v-for="row in history" :key="row.id" class="hist-item">
-          <div class="hist-main">
+          <div class="hist-main" @click="showJob(row)">
             <div class="hist-title">
               <span class="job-id">#{{ row.id }}</span>
               <StatusBadge :status="row.status" />
             </div>
             <div class="hist-text">{{ row.text }}</div>
             <div class="faint small">{{ row.created_at }}</div>
+            <div v-if="isActive(row)" class="faint small">
+              已运行 {{ elapsedText(row.elapsed_seconds) }}
+              <template v-if="row.current_step"> · {{ stripPrefix(row.current_step) }}</template>
+            </div>
           </div>
           <a
             v-if="row.status === 'succeeded' && row.download_url"
@@ -160,6 +170,7 @@ const loading = ref(false);
 const job = ref<any>(null);
 const history = ref<any[]>([]);
 let timer: any = null;
+let histTimer: any = null;
 
 const portalLabel = computed(() => portals.value.find((p) => p.id === portalId.value)?.name || '');
 const portalColumns = computed(() =>
@@ -226,16 +237,44 @@ async function loadProducts() {
   }
 }
 
-async function loadHistory() {
-  loading.value = true;
+function isActive(row: any) {
+  return row?.status === 'queued' || row?.status === 'running';
+}
+
+function elapsedText(sec: number) {
+  const s = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m ? `${m}分${r}秒` : `${r}秒`;
+}
+
+function stripPrefix(line: string) {
+  return (line || '').replace(/^\[\d{2}:\d{2}:\d{2} \+\d{2}:\d{2} Δ\d{2}:\d{2}\]\s*/, '');
+}
+
+async function loadHistory(silent = false) {
+  if (!silent) loading.value = true;
   try {
     const res = await listProposalJobs();
     history.value = res?.data || [];
   } catch (e: any) {
-    showToast(e?.message || '加载历史失败');
+    if (!silent) showToast(e?.message || '加载历史失败');
   } finally {
-    loading.value = false;
+    if (!silent) loading.value = false;
   }
+  if (history.value.some(isActive)) startHistPolling();
+}
+
+function startHistPolling() {
+  if (histTimer) return;
+  histTimer = setInterval(async () => {
+    if (!history.value.some(isActive)) {
+      clearInterval(histTimer);
+      histTimer = null;
+      return;
+    }
+    await loadHistory(true);
+  }, 4000);
 }
 
 function poll() {
@@ -284,6 +323,15 @@ function downloadHref(row: any) {
   return proposalDownloadHref(row);
 }
 
+function showJob(row: any) {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  job.value = row;
+  if (isActive(row)) poll();
+}
+
 onMounted(async () => {
   await Promise.all([loadPortals(), loadProducts()]);
   loadHistory();
@@ -291,6 +339,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer);
+  if (histTimer) clearInterval(histTimer);
 });
 </script>
 
@@ -439,6 +488,12 @@ onUnmounted(() => {
 }
 .hist-main {
   min-width: 0;
+  cursor: pointer;
+}
+.cur-step {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #7db6ff;
 }
 .hist-title {
   display: flex;

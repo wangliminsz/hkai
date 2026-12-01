@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 from django.core import signing
 from django.http import FileResponse, HttpResponse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -166,6 +167,21 @@ def _download_url(job: ProposalJob) -> str:
     return f"/api/proposal/jobs/{job.id}/pdf/?token={quote(token, safe='')}"
 
 
+def _last_log_line(logs: str) -> str:
+    for line in reversed((logs or "").splitlines()):
+        line = line.strip()
+        if line:
+            return line
+    return ""
+
+
+def _elapsed_seconds(job: ProposalJob) -> int:
+    if job.started_at is None:
+        return 0
+    end = job.finished_at or timezone.now()
+    return max(0, int((end - job.started_at).total_seconds()))
+
+
 def _serialize_job(job: ProposalJob) -> dict:
     return {
         "id": job.id,
@@ -175,11 +191,14 @@ def _serialize_job(job: ProposalJob) -> dict:
         "create_pdf": job.create_pdf,
         "params": job.params,
         "logs": job.logs,
+        "current_step": _last_log_line(job.logs),
+        "elapsed_seconds": _elapsed_seconds(job),
         "error": job.error,
         "pdf_name": job.pdf_name,
         "download_url": _download_url(job),
         "portal": {"id": job.portal_id, "name": job.portal.name} if job.portal_id else None,
         "created_at": job.create_datetime.strftime("%Y-%m-%d %H:%M:%S") if job.create_datetime else None,
+        "started_at": job.started_at.strftime("%Y-%m-%d %H:%M:%S") if job.started_at else None,
         "finished_at": job.finished_at.strftime("%Y-%m-%d %H:%M:%S") if job.finished_at else None,
     }
 

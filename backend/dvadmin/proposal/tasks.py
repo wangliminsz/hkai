@@ -20,6 +20,17 @@ from .models import ProposalJob
 logger = logging.getLogger(__name__)
 
 
+def _wall_clock() -> str:
+    """当前时间(按 Django TIME_ZONE)，避免依赖服务器 OS 时区。"""
+    from datetime import datetime, timezone as dt_timezone
+    from zoneinfo import ZoneInfo
+
+    from django.conf import settings
+
+    tz = ZoneInfo(getattr(settings, "TIME_ZONE", "Asia/Shanghai") or "Asia/Shanghai")
+    return datetime.now(dt_timezone.utc).astimezone(tz).strftime("%H:%M:%S")
+
+
 def _flush(job_id: int, lines: list[str]) -> None:
     if not lines:
         return
@@ -77,15 +88,28 @@ def run_proposal_task(job_id: int):
 
     ProposalJob.objects.filter(id=job_id).update(status="running", started_at=timezone.now())
 
+    t0 = time.monotonic()
+    last_ts = t0
+
+    def _mmss(seconds: float) -> str:
+        total = int(max(0, seconds))
+        return f"{total // 60:02d}:{total % 60:02d}"
+
     log_q: "queue.Queue" = queue.Queue()
     stop = threading.Event()
     flusher = threading.Thread(target=_log_thread, args=(job_id, log_q, stop), daemon=True)
     flusher.start()
 
     def log(line: str) -> None:
+        nonlocal last_ts
         line = (line or "").rstrip()
-        if line:
-            log_q.put(line)
+        if not line:
+            return
+        now = time.monotonic()
+        prefix = (f"[{_wall_clock()} "
+                  f"+{_mmss(now - t0)} Δ{_mmss(now - last_ts)}]")
+        last_ts = now
+        log_q.put(f"{prefix} {line}")
 
     try:
         token = set_current_tenant_id(job.tenant_id)
@@ -93,6 +117,7 @@ def run_proposal_task(job_id: int):
             out = runner.run_proposal(text, create_pdf, portal_creds, log)
         finally:
             reset_current_tenant_id(token)
+        log(f"✅ 完成，总耗时 {_mmss(time.monotonic() - t0)}")
         stop.set()
         log_q.put(None)
         flusher.join(timeout=15)
@@ -111,12 +136,14 @@ def run_proposal_task(job_id: int):
         ProposalJob.objects.filter(id=job_id).update(**fields)
         logger.info("[PROPOSAL] job %s succeeded pdf=%s", job_id, fields.get("pdf_name"))
     except NeedsHumanError as exc:
+        log(f"⚠️ 需人工处理：{exc}")
         stop.set()
         log_q.put(None)
         flusher.join(timeout=15)
         ProposalJob.objects.filter(id=job_id).update(
             status="needs_human", error=str(exc), finished_at=timezone.now())
     except Exception as exc:  # noqa: BLE001
+        log(f"❌ 失败：{type(exc).__name__}: {exc}")
         stop.set()
         log_q.put(None)
         flusher.join(timeout=15)
