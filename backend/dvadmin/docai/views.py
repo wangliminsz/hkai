@@ -22,7 +22,15 @@ from dvadmin.funds import prompts as fund_prompts
 from . import services
 from .models import DocAiJob, DocAiSetting
 from .permissions import DocAiPermission, access_info
-from .services import MAX_FILE_BYTES, MAX_TEXT_CHARS, detect_kind
+from .services import (
+    MAX_FILE_BYTES,
+    MAX_IMAGES,
+    MAX_TEXT_CHARS,
+    MAX_TOTAL_BYTES,
+    detect_kind,
+    job_files,
+    zip_files,
+)
 from .tasks import run_docai
 
 logger = logging.getLogger(__name__)
@@ -35,6 +43,7 @@ def _serialize(job: DocAiJob, with_html: bool = False) -> dict:
         "id": job.id, "kind": job.kind, "filename": job.filename, "email": job.email,
         "status": job.status, "step": job.step, "error": job.error,
         "analysis": job.analysis, "duration_ms": job.duration_ms,
+        "file_count": len(job_files(job)),
         "created_at": job.create_datetime.strftime("%Y-%m-%d %H:%M:%S") if job.create_datetime else None,
     }
     if with_html:
@@ -109,24 +118,43 @@ def settings_view(request):
 @api_view(["POST"])
 @permission_classes([DocAiPermission])
 def analyze(request):
-    upload = request.FILES.get("file")
+    uploads = request.FILES.getlist("file")
     text = str(request.data.get("text") or "").strip()
-    if upload is None and not text:
+    if not uploads and not text:
         return ErrorResponse(msg=_("请上传 PDF/图片，或粘贴文本"))
-    if upload is None and len(text) > MAX_TEXT_CHARS:
+    if not uploads and len(text) > MAX_TEXT_CHARS:
         return ErrorResponse(msg=_(f"文本过长（最多 {MAX_TEXT_CHARS} 字）"))
 
-    data = b""
-    if upload is not None:
-        data = upload.read()
-        if not data:
-            return ErrorResponse(msg=_("文件为空"))
-        if len(data) > MAX_FILE_BYTES:
-            return ErrorResponse(msg=_("文件过大（最大 30MB）"))
-        kind = detect_kind(data)
-        if not kind:
-            return ErrorResponse(msg=_("只支持 PDF 或图片（PNG/JPEG/GIF/WebP/BMP）"))
-        filename = _safe_name(upload.name)
+    blobs: list[bytes] = []
+    names: list[str] = []
+    kinds: list[str] = []
+    if uploads:
+        total = 0
+        for upload in uploads:
+            data = upload.read()
+            if not data:
+                return ErrorResponse(msg=_(f"文件为空：{upload.name}"))
+            if len(data) > MAX_FILE_BYTES:
+                return ErrorResponse(msg=_(f"文件过大（单文件最大 30MB）：{upload.name}"))
+            file_kind = detect_kind(data)
+            if not file_kind:
+                return ErrorResponse(msg=_("只支持 PDF 或图片（PNG/JPEG/GIF/WebP/BMP）"))
+            total += len(data)
+            blobs.append(data)
+            names.append(_safe_name(upload.name))
+            kinds.append(file_kind)
+        if total > MAX_TOTAL_BYTES:
+            return ErrorResponse(msg=_("文件总大小过大（最大 100MB）"))
+        if kinds.count("image") > MAX_IMAGES:
+            return ErrorResponse(msg=_(f"图片最多 {MAX_IMAGES} 张"))
+        if len(uploads) == 1 and kinds[0] == "pdf":
+            kind = "pdf"
+            filename = names[0]
+        elif all(k == "image" for k in kinds):
+            kind = "image"
+            filename = names[0] if len(names) == 1 else f"{len(names)} 张图片"
+        else:
+            return ErrorResponse(msg=_("暂不支持 PDF 与图片混传，或多份 PDF 一起上传"))
     else:
         kind = "text"
         filename = _text_filename(text)
@@ -151,13 +179,23 @@ def analyze(request):
         root = Path(getattr(settings, "DOCAI_DATA_DIR", "") or (Path(settings.BASE_DIR) / "docai_data"))
         folder = root / str(job.id)
         folder.mkdir(parents=True, exist_ok=True)
-        path = folder / job.filename
-        path.write_bytes(data)
-        DocAiJob.objects.filter(id=job.id).update(file_path=str(path))
+        if kind == "pdf":
+            path = folder / filename
+            path.write_bytes(blobs[0])
+            DocAiJob.objects.filter(id=job.id).update(file_path=str(path))
+        else:
+            files: list[dict] = []
+            for i, (name, blob) in enumerate(zip(names, blobs), 1):
+                target = folder / f"{i:02d}_{name}"
+                target.write_bytes(blob)
+                files.append({"name": name, "path": str(target)})
+            DocAiJob.objects.filter(id=job.id).update(
+                files=files, file_path=files[0]["path"] if files else "")
 
     run_docai.apply_async(args=[job.id], queue="docai")
-    size = len(text) if kind == "text" else len(data)
-    logger.info("[DOCAI] job %s queued by %s (%s, %s)", job.id, request.user.username, kind, size)
+    size = len(text) if kind == "text" else sum(len(b) for b in blobs)
+    logger.info("[DOCAI] job %s queued by %s (%s, %s files, %s bytes)",
+                job.id, request.user.username, kind, len(blobs), size)
     return SuccessResponse(data={"id": job.id}, msg=_("已提交，分析完成后会发送邮件"))
 
 
@@ -252,6 +290,18 @@ def original_file(request, pk: int):
         )
         resp["Cache-Control"] = "private, max-age=60"
         return resp
+    if job.kind == "image":
+        files = job_files(job)
+        if len(files) > 1:
+            zip_bytes = zip_files(files)
+            stem = re.sub(r'[\\/:*?"<>|]+', "_", Path(job.filename or "图片").stem).strip(" .")[:80] or "图片"
+            fname = f"{stem}.zip"
+            resp = HttpResponse(zip_bytes, content_type="application/zip")
+            resp["Content-Disposition"] = (
+                f"attachment; filename=original-{pk}.zip; filename*=UTF-8''{quote(fname)}"
+            )
+            resp["Cache-Control"] = "private, max-age=60"
+            return resp
     path = Path(job.file_path) if job.file_path else None
     if not path or not path.is_file():
         root = Path(getattr(settings, "DOCAI_DATA_DIR", "") or (Path(settings.BASE_DIR) / "docai_data"))

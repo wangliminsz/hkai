@@ -3,9 +3,9 @@ import { request } from '/@/utils/service';
 export function getDocAiAccess() {
 	return request({ url: '/api/docai/access/', method: 'get' });
 }
-export function analyzeDoc(file: File, email: string, prompt = '') {
+export function analyzeDoc(files: File | File[], email: string, prompt = '') {
 	const form = new FormData();
-	form.append('file', file);
+	for (const file of Array.isArray(files) ? files : [files]) form.append('file', file);
 	form.append('email', email);
 	form.append('prompt', prompt);
 	return request({

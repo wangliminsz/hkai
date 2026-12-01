@@ -47,6 +47,8 @@ class DocAiJob(CoreModel):
     kind = models.CharField(max_length=8, choices=KIND_CHOICES, default="pdf", verbose_name=_("类型"))
     filename = models.CharField(max_length=255, blank=True, default="", verbose_name=_("文件名"))
     file_path = models.CharField(max_length=500, blank=True, default="", verbose_name=_("文件路径"))
+    files = models.JSONField(default=list, blank=True, verbose_name=_("文件列表"),
+                             help_text="多图时为 [{name, path}]，单文件任务为空并回退到 file_path")
     email = models.CharField(max_length=500, blank=True, default="", verbose_name=_("收件邮箱"))
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="queued", verbose_name=_("状态"))
     step = models.CharField(max_length=128, blank=True, default="", verbose_name=_("当前步骤"))

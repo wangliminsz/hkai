@@ -12,7 +12,9 @@ import html as html_mod
 import io
 import logging
 import re
+import zipfile
 from datetime import datetime
+from pathlib import Path
 
 import markdown as _md
 import requests
@@ -36,6 +38,8 @@ DEFAULT_PROMPT = (
 )
 
 MAX_FILE_BYTES = 30 * 1024 * 1024
+MAX_IMAGES = 9
+MAX_TOTAL_BYTES = 100 * 1024 * 1024
 MAX_TEXT_CHARS = 60000
 _KIND_LABELS = {"pdf": "PDF", "image": "图片", "text": "文本"}
 _IMAGE_SIGNATURES = {
@@ -56,6 +60,34 @@ def detect_kind(data: bytes) -> str:
                 continue
             return "image"
     return ""
+
+
+def job_files(job) -> list[dict]:
+    """Return the job's files as [{name, path}], compatible with old single-file jobs."""
+    files = getattr(job, "files", None) or []
+    if files:
+        return [f for f in files if f.get("path")]
+    if job.file_path:
+        return [{"name": job.filename, "path": job.file_path}]
+    return []
+
+
+def zip_files(files: list[dict]) -> bytes:
+    """Pack the given original files into a zip byte stream (de-duplicating names)."""
+    buf = io.BytesIO()
+    counts: dict[str, int] = {}
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for item in files:
+            path = Path(item.get("path") or "")
+            if not path.is_file():
+                continue
+            name = Path(item.get("name") or path.name).name or path.name
+            counts[name] = counts.get(name, 0) + 1
+            if counts[name] > 1:
+                stem, suffix = Path(name).stem, Path(name).suffix
+                name = f"{stem}-{counts[name]}{suffix}"
+            zf.write(path, arcname=name)
+    return buf.getvalue()
 
 
 def extract_pdf_text(pdf_bytes: bytes, max_chars: int = 60000) -> str:

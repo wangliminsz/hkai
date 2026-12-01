@@ -14,7 +14,8 @@
 
 		<template v-else>
 			<div class="hint">
-				上传 <b>PDF</b>、<b>图片</b>（PNG/JPEG/GIF/WebP/BMP，≤30MB），或直接<b>粘贴文本</b>；
+				上传 <b>PDF</b>、<b>图片</b>（PNG/JPEG/GIF/WebP/BMP，单文件≤30MB），或直接<b>粘贴文本</b>；
+				图片最多可一次选 <b>9 张</b>（总大小≤100MB），按选择顺序逐张识别后合并分析；
 				系统会用 QVeris AI 分析内容，并把 HTML 报告发送到下面填写的邮箱。分析通常需要 1–3 分钟。
 			</div>
 
@@ -24,10 +25,10 @@
 					<el-radio-button value="text">粘贴文本</el-radio-button>
 				</el-radio-group>
 
-				<el-upload v-if="inputMode === 'file'" drag :auto-upload="false" :limit="1" :on-change="onFileChange"
+				<el-upload v-if="inputMode === 'file'" drag multiple :auto-upload="false" :on-change="onFileChange"
 					:on-remove="onFileRemove" :file-list="fileList" accept=".pdf,image/*" class="uploader">
 					<el-icon class="up-ico"><ele-UploadFilled /></el-icon>
-					<div class="up-text">将 PDF / 图片拖到此处，或 <em>点击选择</em></div>
+					<div class="up-text">将 PDF / 图片拖到此处，或 <em>点击选择</em>（图片可多选，最多 9 张）</div>
 				</el-upload>
 				<el-input v-else v-model="textInput" type="textarea" :rows="10" resize="vertical"
 					maxlength="60000" show-word-limit class="text-input"
@@ -37,7 +38,7 @@
 					<span class="lbl">收件邮箱</span>
 					<el-input v-model="email" placeholder="name@example.com（多个用逗号分隔）" style="max-width: 520px" />
 					<el-button type="primary" :loading="submitting"
-						:disabled="!email || (inputMode === 'file' ? !file : !textInput.trim())" @click="submit">
+						:disabled="!email || (inputMode === 'file' ? !files.length : !textInput.trim())" @click="submit">
 						<el-icon style="margin-right:4px"><ele-MagicStick /></el-icon>开始分析
 					</el-button>
 				</div>
@@ -124,7 +125,7 @@ const allowed = ref(true);
 const checked = ref(false);
 const email = ref(userInfos.value.email || '');
 const fileList = ref<any[]>([]);
-const file = ref<File | null>(null);
+const files = ref<File[]>([]);
 const inputMode = ref<'file' | 'text'>('file');
 const textInput = ref('');
 const submitting = ref(false);
@@ -139,13 +140,27 @@ const statusLabel = (s: string) => ({ queued: '排队中', running: '分析中',
 const statusType = (s: string) => ({ queued: 'info', running: 'primary', succeeded: 'success', failed: 'danger' } as any)[s] || 'info';
 const kindLabel = (k: string) => ({ pdf: 'PDF', image: '图片', text: '文本' } as any)[k] || k;
 
-const onFileChange = (f: any) => {
-	file.value = f.raw as File;
-	fileList.value = [f];
+const MAX_IMAGES = 9;
+const MAX_FILE_BYTES = 30 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+
+const syncFiles = (list: any[]) => {
+	fileList.value = list || [];
+	files.value = fileList.value.map((f) => f.raw as File).filter(Boolean);
 };
-const onFileRemove = () => {
-	file.value = null;
-	fileList.value = [];
+const onFileChange = (_f: any, list: any[]) => syncFiles(list);
+const onFileRemove = (_f: any, list: any[]) => syncFiles(list);
+
+const isPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+
+const validateFiles = (): string => {
+	if (!files.value.length) return '请选择文件';
+	if (files.value.some((f) => f.size > MAX_FILE_BYTES)) return '单个文件不能超过 30MB';
+	if (files.value.reduce((s, f) => s + f.size, 0) > MAX_TOTAL_BYTES) return '文件总大小不能超过 100MB';
+	const pdfCount = files.value.filter(isPdf).length;
+	if (files.value.length > 1 && pdfCount > 0) return '暂不支持 PDF 与图片混传，或多份 PDF 一起上传';
+	if (files.value.length > MAX_IMAGES) return `图片最多 ${MAX_IMAGES} 张`;
+	return '';
 };
 
 const loadHistory = async () => {
@@ -208,17 +223,24 @@ const submit = async () => {
 	if (!email.value.trim()) return ElMessage.warning('请填写收件邮箱');
 	const isText = inputMode.value === 'text';
 	if (isText && !textInput.value.trim()) return ElMessage.warning('请输入要分析的文本');
-	if (!isText && !file.value) return ElMessage.warning('请选择文件');
+	if (!isText) {
+		const err = validateFiles();
+		if (err) return ElMessage.warning(err);
+	}
 	submitting.value = true;
 	try {
 		const res: any = isText
 			? await analyzeDocText(textInput.value, email.value, prompt.value)
-			: await analyzeDoc(file.value as File, email.value, prompt.value);
+			: await analyzeDoc(files.value, email.value, prompt.value);
 		if (res.code === 2000) {
 			ElMessage.success('已提交，正在分析…');
 			current.value = {
 				id: res.data.id,
-				filename: isText ? textPreview() : (file.value as File).name,
+				filename: isText
+					? textPreview()
+					: files.value.length > 1
+					? `${files.value.length} 张图片`
+					: files.value[0].name,
 				status: 'queued',
 				step: 'queued',
 				email: email.value,

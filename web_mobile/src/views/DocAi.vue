@@ -10,7 +10,7 @@
 
     <template v-else>
       <div class="hint" style="margin-top: 12px">
-        上传 <b>PDF</b>、<b>图片</b>（≤30MB），或直接<b>粘贴文本</b>；系统会用 AI 分析内容，并把 HTML 报告发送到填写的邮箱。通常需要 1–3 分钟。
+        上传 <b>PDF</b>、<b>图片</b>（单文件≤30MB），或直接<b>粘贴文本</b>；图片最多可一次选 <b>9 张</b>（总大小≤100MB），按选择顺序逐张识别后合并分析。系统会把 HTML 报告发送到填写的邮箱，通常需要 1–3 分钟。
       </div>
 
       <section class="card">
@@ -20,12 +20,18 @@
         </div>
 
         <template v-if="inputMode === 'file'">
-          <input ref="fileInput" type="file" accept=".pdf,image/*" hidden @change="onFile" />
+          <input ref="fileInput" type="file" accept=".pdf,image/*" multiple hidden @change="onFile" />
           <button type="button" class="upload-box" @click="fileInput?.click()">
-            <van-icon :name="file ? 'records' : 'plus'" size="26" />
-            <span class="upload-title">{{ file ? file.name : '选择 PDF / 图片' }}</span>
-            <span class="upload-sub">{{ file ? '点击重新选择' : '支持 PDF、PNG、JPEG、GIF、WebP、BMP' }}</span>
+            <van-icon :name="files.length ? 'records' : 'plus'" size="26" />
+            <span class="upload-title">{{ files.length ? `已选择 ${files.length} 个文件` : '选择 PDF / 图片' }}</span>
+            <span class="upload-sub">{{ files.length ? '点击继续添加（图片最多 9 张）' : '支持 PDF、PNG、JPEG、GIF、WebP、BMP' }}</span>
           </button>
+          <ul v-if="files.length" class="file-list">
+            <li v-for="(f, i) in files" :key="`${i}-${f.name}`" class="file-item">
+              <span class="file-name">{{ f.name }}</span>
+              <button type="button" class="file-remove" @click="removeFile(i)">移除</button>
+            </li>
+          </ul>
         </template>
         <van-field
           v-else
@@ -61,7 +67,7 @@
           size="large"
           class="submit-btn"
           :loading="submitting"
-          :disabled="!email || (inputMode === 'file' ? !file : !textInput.trim())"
+          :disabled="!email || (inputMode === 'file' ? !files.length : !textInput.trim())"
           @click="submit"
         >
           开始分析
@@ -161,8 +167,12 @@ const auth = useAuthStore();
 const checked = ref(false);
 const allowed = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
-const file = ref<File | null>(null);
+const files = ref<File[]>([]);
 const inputMode = ref<'file' | 'text'>('file');
+
+const MAX_IMAGES = 9;
+const MAX_FILE_BYTES = 30 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 const textInput = ref('');
 const email = ref('');
 const prompt = ref('');
@@ -176,10 +186,26 @@ let timer: any = null;
 
 function onFile(e: Event) {
   const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
+  const picked = Array.from(input.files || []);
   input.value = '';
-  if (!f) return;
-  file.value = f;
+  if (!picked.length) return;
+  files.value = [...files.value, ...picked];
+}
+
+function removeFile(i: number) {
+  files.value.splice(i, 1);
+}
+
+const isPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+
+function validateFiles(): string {
+  if (!files.value.length) return '请选择文件';
+  if (files.value.some((f) => f.size > MAX_FILE_BYTES)) return '单个文件不能超过 30MB';
+  if (files.value.reduce((s, f) => s + f.size, 0) > MAX_TOTAL_BYTES) return '文件总大小不能超过 100MB';
+  const pdfCount = files.value.filter(isPdf).length;
+  if (files.value.length > 1 && pdfCount > 0) return '暂不支持 PDF 与图片混传，或多份 PDF 一起上传';
+  if (files.value.length > MAX_IMAGES) return `图片最多 ${MAX_IMAGES} 张`;
+  return '';
 }
 
 async function loadHistory() {
@@ -243,16 +269,23 @@ async function submit() {
   if (!email.value.trim()) return showToast('请填写收件邮箱');
   const isText = inputMode.value === 'text';
   if (isText && !textInput.value.trim()) return showToast('请输入要分析的文本');
-  if (!isText && !file.value) return showToast('请选择文件');
+  if (!isText) {
+    const err = validateFiles();
+    if (err) return showToast(err);
+  }
   submitting.value = true;
   try {
     const res = isText
       ? await analyzeDocText(textInput.value, email.value.trim(), prompt.value)
-      : await analyzeDoc(file.value as File, email.value.trim(), prompt.value);
+      : await analyzeDoc(files.value, email.value.trim(), prompt.value);
     const data = res?.data || {};
     current.value = {
       id: data.id,
-      filename: isText ? textPreview() : (file.value as File).name,
+      filename: isText
+        ? textPreview()
+        : files.value.length > 1
+        ? `${files.value.length} 张图片`
+        : files.value[0].name,
       status: 'queued',
       step: 'queued',
       email: email.value.trim(),
@@ -347,6 +380,43 @@ onUnmounted(() => {
   font-size: 11.5px;
   color: var(--app-faint);
   text-align: center;
+}
+.file-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-card-2);
+}
+.file-item:last-child {
+  border-bottom: none;
+}
+.file-name {
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-remove {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--app-primary);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
 }
 .form-field {
   margin-bottom: 14px;
