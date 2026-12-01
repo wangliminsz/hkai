@@ -23,6 +23,15 @@ export function analyzeDoc(file: File, email: string, prompt = '') {
   });
 }
 
+export function analyzeDocText(text: string, email: string, prompt = '') {
+  return request<any>({
+    url: '/api/docai/analyze/',
+    method: 'post',
+    data: { text, email, prompt },
+    timeout: 180000,
+  });
+}
+
 export function listDocAiJobs() {
   return request<any>({ url: '/api/docai/jobs/', method: 'get' });
 }

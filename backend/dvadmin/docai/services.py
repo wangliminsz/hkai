@@ -23,8 +23,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_PROMPT = (
     "你是一个极具洞察力的投资哲学家和金融分析师。"
-    "下面是用户上传的 文件 中识别出的完整内容（可能是一份基金资料、报告、"
-    "宣传单页或其他金融材料，可能是 PDF 或者图片）。请通读全文，提炼核心要点，"
+    "下面是用户上传的文件或粘贴的文本内容（可能是一份基金资料、报告、"
+    "宣传单页或其他金融材料，可能是 PDF、图片或纯文本）。请通读全文，提炼核心要点，"
     "分析其中体现的策略、逻辑与关键数据，并指出值得关注的信号。"
     "请结合内容本身的主题（例如基金、产品、行业等）展开，基于全部内容分析。"
     "给前端销售端用，充满洞察力与穿透力。"
@@ -36,6 +36,8 @@ DEFAULT_PROMPT = (
 )
 
 MAX_FILE_BYTES = 30 * 1024 * 1024
+MAX_TEXT_CHARS = 60000
+_KIND_LABELS = {"pdf": "PDF", "image": "图片", "text": "文本"}
 _IMAGE_SIGNATURES = {
     "png": b"\x89PNG\r\n\x1a\n",
     "jpeg": b"\xff\xd8\xff",
@@ -185,7 +187,7 @@ _TEMPLATE = """<!DOCTYPE html>
 <hr>
 <article>{body_html}</article>
 {fulltext_block}
-<div class="foot">数据来源：用户上传文件 · 生成于 {generated} · 内容由 AI 生成，仅供参考，不构成投资建议</div>
+<div class="foot">数据来源：{source} · 生成于 {generated} · 内容由 AI 生成，仅供参考，不构成投资建议</div>
 </div></body></html>
 """
 
@@ -195,21 +197,26 @@ def render_report_html(filename: str, kind: str, analysis_md: str, content_text:
     safe_md = (analysis_md or "").replace("<", "&lt;")
     body = _md.markdown(safe_md, extensions=["tables", "fenced_code", "nl2br", "sane_lists"],
                         output_format="html")
-    title = f"AI 文件分析 · {filename or '未命名文件'}"
-    badges = [f'<span class="badge">{html_mod.escape(kind.upper())}</span>',
+    is_text = kind == "text"
+    label = _KIND_LABELS.get(kind, kind.upper())
+    title = f"AI {'文本' if is_text else '文件'}分析 · {filename or '未命名'}"
+    badges = [f'<span class="badge">{html_mod.escape(label)}</span>',
               f'<span class="badge">{html_mod.escape(filename or "")}</span>']
     if holdings:
         badges.append(f'<span class="badge ret">{len(holdings)} 项持仓</span>')
     fulltext = ""
     if content_text:
-        label = "图片原文内容" if kind == "image" else "PDF 原文内容"
-        fulltext = (f"<hr><h2 style='font-size:18px'>{label}</h2>"
+        text_label = {"image": "图片原文内容", "pdf": "PDF 原文内容", "text": "输入原文内容"}.get(
+            kind, "原文内容")
+        fulltext = (f"<hr><h2 style='font-size:18px'>{text_label}</h2>"
                     f"<div class='fulltext'>{html_mod.escape(content_text[:20000])}</div>")
     return _TEMPLATE.format(
-        css=_CSS, topbar=f"{html_mod.escape(kind.upper())} · {datetime.now():%Y-%m-%d %H:%M}",
+        css=_CSS, topbar=f"{html_mod.escape(label)} · {datetime.now():%Y-%m-%d %H:%M}",
         title=html_mod.escape(title),
-        subtitle="基于上传文件的 AI 分析（QVeris + DeepSeek）",
+        subtitle=("基于文本输入的 AI 分析（QVeris + DeepSeek）" if is_text
+                  else "基于上传文件的 AI 分析（QVeris + DeepSeek）"),
         badges="".join(badges), body_html=body, fulltext_block=fulltext,
+        source=("用户输入文本" if is_text else "用户上传文件"),
         generated=f"{datetime.now():%Y-%m-%d %H:%M}",
     )
 
@@ -270,7 +277,7 @@ def send_report_email(to_email: str, filename: str, html_body: str,
     recipients = [x.strip() for x in re.split(r"[,;，；]", to_email or "") if x.strip()]
     if not recipients:
         raise RuntimeError("未填写收件邮箱")
-    subject = f"AI 文件分析报告 · {datetime.now():%Y-%m-%d}"
+    subject = f"AI 分析报告 · {datetime.now():%Y-%m-%d}"
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or getattr(settings, "EMAIL_HOST_USER", None)
     attach_original = bool(original_bytes) and len(original_bytes) <= _MAX_ORIGINAL_ATTACH
     if original_bytes and not attach_original:

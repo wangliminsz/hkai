@@ -16,6 +16,14 @@ export function analyzeDoc(file: File, email: string, prompt = '') {
 		timeout: 120000,
 	});
 }
+export function analyzeDocText(text: string, email: string, prompt = '') {
+	return request({
+		url: '/api/docai/analyze/',
+		method: 'post',
+		data: { text, email, prompt },
+		timeout: 120000,
+	});
+}
 export function getDocAiPrompts() {
 	return request({ url: '/api/docai/prompts/', method: 'get' });
 }

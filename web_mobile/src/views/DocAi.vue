@@ -10,16 +10,34 @@
 
     <template v-else>
       <div class="hint" style="margin-top: 12px">
-        上传 <b>PDF</b> 或 <b>图片</b>（≤30MB），系统会用 AI 分析内容，并把 HTML 报告发送到填写的邮箱。通常需要 1–3 分钟。
+        上传 <b>PDF</b>、<b>图片</b>（≤30MB），或直接<b>粘贴文本</b>；系统会用 AI 分析内容，并把 HTML 报告发送到填写的邮箱。通常需要 1–3 分钟。
       </div>
 
       <section class="card">
-        <input ref="fileInput" type="file" accept=".pdf,image/*" hidden @change="onFile" />
-        <button type="button" class="upload-box" @click="fileInput?.click()">
-          <van-icon :name="file ? 'records' : 'plus'" size="26" />
-          <span class="upload-title">{{ file ? file.name : '选择 PDF / 图片' }}</span>
-          <span class="upload-sub">{{ file ? '点击重新选择' : '支持 PDF、PNG、JPEG、GIF、WebP、BMP' }}</span>
-        </button>
+        <div class="mode-switch">
+          <button type="button" :class="{ active: inputMode === 'file' }" @click="inputMode = 'file'">上传文件</button>
+          <button type="button" :class="{ active: inputMode === 'text' }" @click="inputMode = 'text'">粘贴文本</button>
+        </div>
+
+        <template v-if="inputMode === 'file'">
+          <input ref="fileInput" type="file" accept=".pdf,image/*" hidden @change="onFile" />
+          <button type="button" class="upload-box" @click="fileInput?.click()">
+            <van-icon :name="file ? 'records' : 'plus'" size="26" />
+            <span class="upload-title">{{ file ? file.name : '选择 PDF / 图片' }}</span>
+            <span class="upload-sub">{{ file ? '点击重新选择' : '支持 PDF、PNG、JPEG、GIF、WebP、BMP' }}</span>
+          </button>
+        </template>
+        <van-field
+          v-else
+          v-model="textInput"
+          type="textarea"
+          rows="8"
+          autosize
+          maxlength="60000"
+          show-word-limit
+          placeholder="粘贴或输入要分析的文本，例如产品资料、新闻、研报摘要…"
+          class="soft-field text-input"
+        />
 
         <div class="form-field">
           <label>收件邮箱</label>
@@ -43,7 +61,7 @@
           size="large"
           class="submit-btn"
           :loading="submitting"
-          :disabled="!file || !email"
+          :disabled="!email || (inputMode === 'file' ? !file : !textInput.trim())"
           @click="submit"
         >
           开始分析
@@ -89,7 +107,7 @@
             <div class="hist-main">
               <div class="hist-title">
                 <span class="job-id">#{{ row.id }}</span>
-                <span class="kind">{{ row.kind === 'pdf' ? 'PDF' : '图片' }}</span>
+                <span class="kind">{{ kindLabel(row.kind) }}</span>
                 <StatusBadge :status="row.status" />
               </div>
               <div class="hist-file">{{ row.filename }}</div>
@@ -129,6 +147,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import { useAuthStore } from '@/stores/auth';
 import {
   analyzeDoc,
+  analyzeDocText,
   getDocAiAccess,
   getDocAiJob,
   getDocAiPrompts,
@@ -143,6 +162,8 @@ const checked = ref(false);
 const allowed = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 const file = ref<File | null>(null);
+const inputMode = ref<'file' | 'text'>('file');
+const textInput = ref('');
 const email = ref('');
 const prompt = ref('');
 const defaultPrompt = ref('');
@@ -209,16 +230,29 @@ function poll(id: number) {
   }, 2500);
 }
 
+function kindLabel(k: string) {
+  return ({ pdf: 'PDF', image: '图片', text: '文本' } as any)[k] || k;
+}
+
+function textPreview() {
+  const line = textInput.value.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || '文本输入';
+  return `文本：${line.slice(0, 40)}`;
+}
+
 async function submit() {
-  if (!file.value) return showToast('请选择文件');
   if (!email.value.trim()) return showToast('请填写收件邮箱');
+  const isText = inputMode.value === 'text';
+  if (isText && !textInput.value.trim()) return showToast('请输入要分析的文本');
+  if (!isText && !file.value) return showToast('请选择文件');
   submitting.value = true;
   try {
-    const res = await analyzeDoc(file.value, email.value.trim(), prompt.value);
+    const res = isText
+      ? await analyzeDocText(textInput.value, email.value.trim(), prompt.value)
+      : await analyzeDoc(file.value as File, email.value.trim(), prompt.value);
     const data = res?.data || {};
     current.value = {
       id: data.id,
-      filename: file.value.name,
+      filename: isText ? textPreview() : (file.value as File).name,
       status: 'queued',
       step: 'queued',
       email: email.value.trim(),
@@ -264,6 +298,30 @@ onUnmounted(() => {
 <style scoped>
 .docai {
   padding-bottom: calc(30px + var(--app-safe-bottom));
+}
+.mode-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.mode-switch button {
+  flex: 1;
+  padding: 8px 0;
+  border-radius: 10px;
+  border: 1px solid var(--app-border-strong);
+  background: var(--app-card-2);
+  color: var(--app-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.mode-switch button.active {
+  background: var(--app-primary);
+  border-color: var(--app-primary);
+  color: #fff;
+  font-weight: 600;
+}
+.text-input {
+  margin-bottom: 16px;
 }
 .upload-box {
   width: 100%;

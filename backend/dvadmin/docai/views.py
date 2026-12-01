@@ -22,7 +22,7 @@ from dvadmin.funds import prompts as fund_prompts
 from . import services
 from .models import DocAiJob, DocAiSetting
 from .permissions import DocAiPermission, access_info
-from .services import MAX_FILE_BYTES, detect_kind
+from .services import MAX_FILE_BYTES, MAX_TEXT_CHARS, detect_kind
 from .tasks import run_docai
 
 logger = logging.getLogger(__name__)
@@ -55,6 +55,12 @@ def _validate_emails(email: str) -> str:
 def _safe_name(name: str) -> str:
     name = re.sub(r'[\\/:*?"<>|\r\n\t]+', "-", name or "upload").strip(" -")
     return name[:120] or "upload"
+
+
+def _text_filename(text: str) -> str:
+    line = next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
+    snippet = re.sub(r"\s+", " ", line)[:40]
+    return _safe_name(f"文本：{snippet}") if snippet else "文本输入"
 
 
 @api_view(["GET"])
@@ -104,39 +110,54 @@ def settings_view(request):
 @permission_classes([DocAiPermission])
 def analyze(request):
     upload = request.FILES.get("file")
-    if upload is None:
-        return ErrorResponse(msg=_("请选择要上传的 PDF 或图片"))
-    data = upload.read()
-    if not data:
-        return ErrorResponse(msg=_("文件为空"))
-    if len(data) > MAX_FILE_BYTES:
-        return ErrorResponse(msg=_("文件过大（最大 30MB）"))
-    kind = detect_kind(data)
-    if not kind:
-        return ErrorResponse(msg=_("只支持 PDF 或图片（PNG/JPEG/GIF/WebP/BMP）"))
+    text = str(request.data.get("text") or "").strip()
+    if upload is None and not text:
+        return ErrorResponse(msg=_("请上传 PDF/图片，或粘贴文本"))
+    if upload is None and len(text) > MAX_TEXT_CHARS:
+        return ErrorResponse(msg=_(f"文本过长（最多 {MAX_TEXT_CHARS} 字）"))
+
+    data = b""
+    if upload is not None:
+        data = upload.read()
+        if not data:
+            return ErrorResponse(msg=_("文件为空"))
+        if len(data) > MAX_FILE_BYTES:
+            return ErrorResponse(msg=_("文件过大（最大 30MB）"))
+        kind = detect_kind(data)
+        if not kind:
+            return ErrorResponse(msg=_("只支持 PDF 或图片（PNG/JPEG/GIF/WebP/BMP）"))
+        filename = _safe_name(upload.name)
+    else:
+        kind = "text"
+        filename = _text_filename(text)
+
     try:
         email = _validate_emails(str(request.data.get("email") or ""))
     except ValueError as exc:
         return ErrorResponse(msg=str(exc))
 
     prompt = str(request.data.get("prompt") or "").strip()
-    if not prompt:  # backward compatibility with the old two-field form
+    if not prompt and kind != "text":  # backward compatibility with the old two-field form
         legacy = "prompt_image" if kind == "image" else "prompt_pdf"
         prompt = str(request.data.get(legacy) or "").strip()
     prompt = prompt[:12000]
 
-    job = DocAiJob.objects.create(user=request.user, tenant_id=getattr(request.user, "tenant_id", None),
-                                  kind=kind, filename=_safe_name(upload.name),
-                                  email=email, status="queued", step="queued", prompt=prompt)
-    root = Path(getattr(settings, "DOCAI_DATA_DIR", "") or (Path(settings.BASE_DIR) / "docai_data"))
-    folder = root / str(job.id)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / job.filename
-    path.write_bytes(data)
-    DocAiJob.objects.filter(id=job.id).update(file_path=str(path))
+    job = DocAiJob.objects.create(
+        user=request.user, tenant_id=getattr(request.user, "tenant_id", None),
+        kind=kind, filename=filename, email=email, status="queued", step="queued",
+        prompt=prompt, content_text=text if kind == "text" else "",
+    )
+    if kind != "text":
+        root = Path(getattr(settings, "DOCAI_DATA_DIR", "") or (Path(settings.BASE_DIR) / "docai_data"))
+        folder = root / str(job.id)
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / job.filename
+        path.write_bytes(data)
+        DocAiJob.objects.filter(id=job.id).update(file_path=str(path))
 
     run_docai.apply_async(args=[job.id], queue="docai")
-    logger.info("[DOCAI] job %s queued by %s (%s, %s bytes)", job.id, request.user.username, kind, len(data))
+    size = len(text) if kind == "text" else len(data)
+    logger.info("[DOCAI] job %s queued by %s (%s, %s)", job.id, request.user.username, kind, size)
     return SuccessResponse(data={"id": job.id}, msg=_("已提交，分析完成后会发送邮件"))
 
 
@@ -221,6 +242,16 @@ def original_file(request, pk: int):
         return HttpResponse("unauthorized", status=401, content_type="text/plain")
     if job is None:
         return HttpResponse("not found", status=404, content_type="text/plain")
+    if job.kind == "text":
+        content = job.content_text or ""
+        stem = re.sub(r'[\\/:*?"<>|]+', "_", Path(job.filename or "文本输入").stem).strip(" .")[:80] or "文本输入"
+        fname = f"{stem}.txt"
+        resp = HttpResponse(content, content_type="text/plain; charset=utf-8")
+        resp["Content-Disposition"] = (
+            f"attachment; filename=input-{pk}.txt; filename*=UTF-8''{quote(fname)}"
+        )
+        resp["Cache-Control"] = "private, max-age=60"
+        return resp
     path = Path(job.file_path) if job.file_path else None
     if not path or not path.is_file():
         root = Path(getattr(settings, "DOCAI_DATA_DIR", "") or (Path(settings.BASE_DIR) / "docai_data"))

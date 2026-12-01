@@ -25,7 +25,7 @@ class DocAiSetting(CoreModel):
 
 
 class DocAiJob(CoreModel):
-    """一次上传分析任务: 文件 -> QVeris 分析 -> HTML 报告 -> 邮件。"""
+    """一次分析任务: 上传文件或粘贴文本 -> QVeris 分析 -> HTML 报告 -> 邮件。"""
 
     STATUS_CHOICES = (
         ("queued", "排队中"),
@@ -33,7 +33,7 @@ class DocAiJob(CoreModel):
         ("succeeded", "已完成"),
         ("failed", "失败"),
     )
-    KIND_CHOICES = (("pdf", "PDF"), ("image", "图片"))
+    KIND_CHOICES = (("pdf", "PDF"), ("image", "图片"), ("text", "文本"))
 
     user = models.ForeignKey(
         to=settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,

@@ -14,29 +14,38 @@
 
 		<template v-else>
 			<div class="hint">
-				上传 <b>PDF</b> 或 <b>图片</b>（PNG/JPEG/GIF/WebP/BMP，≤30MB），系统会用 QVeris AI 分析内容，
-				并把 HTML 报告发送到下面填写的邮箱。分析通常需要 1–3 分钟。
+				上传 <b>PDF</b>、<b>图片</b>（PNG/JPEG/GIF/WebP/BMP，≤30MB），或直接<b>粘贴文本</b>；
+				系统会用 QVeris AI 分析内容，并把 HTML 报告发送到下面填写的邮箱。分析通常需要 1–3 分钟。
 			</div>
 
 			<section class="card">
-				<el-upload drag :auto-upload="false" :limit="1" :on-change="onFileChange" :on-remove="onFileRemove"
-					:file-list="fileList" accept=".pdf,image/*" class="uploader">
+				<el-radio-group v-model="inputMode" class="mode-switch">
+					<el-radio-button value="file">上传文件</el-radio-button>
+					<el-radio-button value="text">粘贴文本</el-radio-button>
+				</el-radio-group>
+
+				<el-upload v-if="inputMode === 'file'" drag :auto-upload="false" :limit="1" :on-change="onFileChange"
+					:on-remove="onFileRemove" :file-list="fileList" accept=".pdf,image/*" class="uploader">
 					<el-icon class="up-ico"><ele-UploadFilled /></el-icon>
 					<div class="up-text">将 PDF / 图片拖到此处，或 <em>点击选择</em></div>
 				</el-upload>
+				<el-input v-else v-model="textInput" type="textarea" :rows="10" resize="vertical"
+					maxlength="60000" show-word-limit class="text-input"
+					placeholder="粘贴或输入要分析的文本，例如产品资料、新闻、研报摘要…" />
 
 				<div class="form-row">
 					<span class="lbl">收件邮箱</span>
 					<el-input v-model="email" placeholder="name@example.com（多个用逗号分隔）" style="max-width: 520px" />
-					<el-button type="primary" :loading="submitting" :disabled="!file || !email" @click="submit">
+					<el-button type="primary" :loading="submitting"
+						:disabled="!email || (inputMode === 'file' ? !file : !textInput.trim())" @click="submit">
 						<el-icon style="margin-right:4px"><ele-MagicStick /></el-icon>开始分析
 					</el-button>
 				</div>
 
 				<details class="prompts">
-					<summary>分析 Prompt 设置 <span class="hint-inline">PDF/图片共用，可自定义</span></summary>
+					<summary>分析 Prompt 设置 <span class="hint-inline">PDF / 图片 / 文本共用，可自定义</span></summary>
 					<div class="prompt-row">
-						<label>分析 Prompt（PDF / 图片通用）</label>
+						<label>分析 Prompt（通用）</label>
 						<el-input v-model="prompt" type="textarea" :rows="8" resize="vertical" spellcheck="false" />
 					</div>
 					<div class="prompt-actions">
@@ -72,8 +81,8 @@
 					<el-table-column prop="id" label="#" width="70" />
 					<el-table-column label="类型" width="80">
 						<template #default="{ row }">
-							<el-tooltip content="下载原始文件" placement="top">
-								<el-tag size="small" effect="plain" class="file-tag" @click="downloadOriginal(row)">{{ row.kind === 'pdf' ? 'PDF' : '图片' }}</el-tag>
+							<el-tooltip :content="row.kind === 'text' ? '下载文本' : '下载原始文件'" placement="top">
+								<el-tag size="small" effect="plain" class="file-tag" @click="downloadOriginal(row)">{{ kindLabel(row.kind) }}</el-tag>
 							</el-tooltip>
 						</template>
 					</el-table-column>
@@ -108,7 +117,7 @@ import { storeToRefs } from 'pinia';
 import { useUserInfo } from '/@/stores/userInfo';
 import { Session } from '/@/utils/storage';
 import { getBaseURL } from '/@/utils/baseUrl';
-import { getDocAiAccess, getDocAiPrompts, analyzeDoc, listDocAiJobs, getDocAiJob } from './api';
+import { getDocAiAccess, getDocAiPrompts, analyzeDoc, analyzeDocText, listDocAiJobs, getDocAiJob } from './api';
 
 const { userInfos } = storeToRefs(useUserInfo());
 const allowed = ref(true);
@@ -116,6 +125,8 @@ const checked = ref(false);
 const email = ref(userInfos.value.email || '');
 const fileList = ref<any[]>([]);
 const file = ref<File | null>(null);
+const inputMode = ref<'file' | 'text'>('file');
+const textInput = ref('');
 const submitting = ref(false);
 const loading = ref(false);
 const history = ref<any[]>([]);
@@ -126,6 +137,7 @@ let timer: any = null;
 
 const statusLabel = (s: string) => ({ queued: '排队中', running: '分析中', succeeded: '已完成', failed: '失败' } as any)[s] || s;
 const statusType = (s: string) => ({ queued: 'info', running: 'primary', succeeded: 'success', failed: 'danger' } as any)[s] || 'info';
+const kindLabel = (k: string) => ({ pdf: 'PDF', image: '图片', text: '文本' } as any)[k] || k;
 
 const onFileChange = (f: any) => {
 	file.value = f.raw as File;
@@ -187,14 +199,30 @@ const poll = (id: number) => {
 	}, 2500);
 };
 
+const textPreview = () => {
+	const line = textInput.value.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || '文本输入';
+	return `文本：${line.slice(0, 40)}`;
+};
+
 const submit = async () => {
-	if (!file.value) return ElMessage.warning('请选择文件');
+	if (!email.value.trim()) return ElMessage.warning('请填写收件邮箱');
+	const isText = inputMode.value === 'text';
+	if (isText && !textInput.value.trim()) return ElMessage.warning('请输入要分析的文本');
+	if (!isText && !file.value) return ElMessage.warning('请选择文件');
 	submitting.value = true;
 	try {
-		const res: any = await analyzeDoc(file.value, email.value, prompt.value);
+		const res: any = isText
+			? await analyzeDocText(textInput.value, email.value, prompt.value)
+			: await analyzeDoc(file.value as File, email.value, prompt.value);
 		if (res.code === 2000) {
 			ElMessage.success('已提交，正在分析…');
-			current.value = { id: res.data.id, filename: file.value.name, status: 'queued', step: 'queued', email: email.value };
+			current.value = {
+				id: res.data.id,
+				filename: isText ? textPreview() : (file.value as File).name,
+				status: 'queued',
+				step: 'queued',
+				email: email.value,
+			};
 			poll(res.data.id);
 			loadHistory();
 		} else {
@@ -258,7 +286,9 @@ onUnmounted(() => {
 		border-radius: 12px; padding: 16px; margin-bottom: 14px;
 	}
 	.row-between { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+	.mode-switch { margin-bottom: 14px; }
 	.uploader { margin-bottom: 14px; :deep(.el-upload-dragger) { background: var(--cn-card-2, #212121); border-color: var(--cn-border, #2a2a2a); } }
+	.text-input { margin-bottom: 14px; }
 	.up-ico { font-size: 40px; color: #409eff; margin-bottom: 6px; }
 	.up-text { color: var(--cn-muted, #b1b4b8); font-size: 13px; em { color: #409eff; font-style: normal; } }
 	.form-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

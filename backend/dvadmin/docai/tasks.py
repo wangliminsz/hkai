@@ -27,29 +27,36 @@ def run_docai(job_id: int):
     if job is None:
         return None
     t0 = time.time()
-    DocAiJob.objects.filter(id=job_id).update(status="running", step="正在解析文件…")
+    step = "正在读取文本…" if job.kind == "text" else "正在解析文件…"
+    DocAiJob.objects.filter(id=job_id).update(status="running", step=step)
+    data = b""
+    holdings: list[dict] = []
     try:
-        data = Path(job.file_path).read_bytes() if job.file_path else b""
-        if not data:
-            raise RuntimeError("文件不存在或为空")
-
-        holdings: list[dict] = []
-        if job.kind == "pdf":
-            content = services.extract_pdf_text(data)
-            try:
-                holdings = fund_holdings.extract_top_holdings(data, tenant_id=job.tenant_id) or []
-            except Exception as exc:  # noqa: BLE001 - holdings are optional
-                logger.warning("[DOCAI] holdings extract failed: %s", exc)
-            if content:
-                info = f"文件名：{job.filename}\n\nPDF 完整内容：\n{content}"
-            elif holdings:
-                info = f"文件名：{job.filename}\n\n前十持仓：\n{services.holdings_markdown(holdings)}"
-                content = services.holdings_markdown(holdings)
-            else:
-                raise RuntimeError("未能从 PDF 中提取到文本或持仓内容")
+        if job.kind == "text":
+            content = (job.content_text or "").strip()
+            if not content:
+                raise RuntimeError("文本内容为空")
+            info = f"用户输入的文本内容：\n{content}"
         else:
-            content = services.extract_image_markdown(data, tenant_id=job.tenant_id)
-            info = content
+            data = Path(job.file_path).read_bytes() if job.file_path else b""
+            if not data:
+                raise RuntimeError("文件不存在或为空")
+            if job.kind == "pdf":
+                content = services.extract_pdf_text(data)
+                try:
+                    holdings = fund_holdings.extract_top_holdings(data, tenant_id=job.tenant_id) or []
+                except Exception as exc:  # noqa: BLE001 - holdings are optional
+                    logger.warning("[DOCAI] holdings extract failed: %s", exc)
+                if content:
+                    info = f"文件名：{job.filename}\n\nPDF 完整内容：\n{content}"
+                elif holdings:
+                    info = f"文件名：{job.filename}\n\n前十持仓：\n{services.holdings_markdown(holdings)}"
+                    content = services.holdings_markdown(holdings)
+                else:
+                    raise RuntimeError("未能从 PDF 中提取到文本或持仓内容")
+            else:
+                content = services.extract_image_markdown(data, tenant_id=job.tenant_id)
+                info = content
 
         prompt = (job.prompt or "").strip() or prompts.get_prompt("docai.prompt", services.DEFAULT_PROMPT)
         DocAiJob.objects.filter(id=job_id).update(step="QVeris AI 分析中…", content_text=content[:60000],
@@ -64,19 +71,20 @@ def run_docai(job_id: int):
         except Exception as exc:  # noqa: BLE001 - email should still go out
             logger.warning("[DOCAI] PDF render failed: %s", exc)
         stamp = time.strftime("%Y%m%d")
-        ext = Path(job.filename or "").suffix.lower()
+        ext = "" if job.kind == "text" else Path(job.filename or "").suffix.lower()
         original_mime = mimetypes.guess_type(job.filename or "")[0] or (
             "application/pdf" if job.kind == "pdf" else "application/octet-stream")
         display_name = re.sub(r"(?i)^mmexport\d+", "上传文件", Path(job.filename or "文件").name) or "文件"
         text_body = (
-            f"您好，附件是「{display_name}」的 AI 文件分析报告。\n\n"
+            f"您好，附件是「{display_name}」的 AI 分析报告。\n\n"
             f"{(analysis or '').strip()[:20000]}\n\n"
             "—— 本邮件由系统自动发送，请勿直接回复。"
         )
         services.send_report_email(
             job.email, job.filename, html,
             pdf_bytes=pdf_bytes, pdf_name=f"AI分析报告-{stamp}.pdf",
-            original_bytes=data, original_name=f"分析原始文件{ext}" if ext else "分析原始文件",
+            original_bytes=data if job.kind != "text" else None,
+            original_name=f"分析原始文件{ext}" if ext else "分析原始文件",
             original_mime=original_mime, text_body=text_body,
         )
 
