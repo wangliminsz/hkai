@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""AI 文件分析权限: 超管 / 内部用户 / 渠道经理 / 渠道成员(按设置开关)。"""
+"""AI 文件分析权限: 超管 / 内部用户(按开关) / 渠道成员(全部开放)。"""
 from __future__ import annotations
 
 from rest_framework.permissions import BasePermission
@@ -21,14 +21,19 @@ def access_info(user) -> dict:
     if user.is_superuser:
         return {"allowed": True, "reason": "superadmin", "tier": "superadmin"}
 
-    cfg = DocAiSetting.load()
     keys = role_keys(user)
     if "internal" in keys:
+        cfg = DocAiSetting.load()
         return {"allowed": cfg.allow_internal, "reason": "" if cfg.allow_internal else "内部用户未开通", "tier": "internal"}
-    if "tenant_manager" in keys:
-        return {"allowed": cfg.allow_manager, "reason": "" if cfg.allow_manager else "渠道经理未开通", "tier": "manager"}
     if getattr(user, "tenant_id", None):
-        return {"allowed": cfg.allow_member, "reason": "" if cfg.allow_member else "渠道成员未开通", "tier": "member"}
+        # 渠道内所有成员（经理 / 主管 / 员工）统一开放
+        if "tenant_manager" in keys:
+            tier = "manager"
+        elif "tenant_supervisor" in keys:
+            tier = "supervisor"
+        else:
+            tier = "member"
+        return {"allowed": True, "reason": "", "tier": tier}
     return {"allowed": False, "reason": "无权限", "tier": ""}
 
 

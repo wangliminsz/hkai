@@ -133,11 +133,9 @@
 		<!-- AI 文件分析权限 -->
 		<div class="panel">
 			<div class="panel-title">AI 文件分析权限</div>
-			<div class="bc-sub">控制谁能在「AI 文件分析」页上传 PDF/图片（分析报告发送到邮箱）。</div>
+			<div class="bc-sub">控制内部用户能否在「AI 文件分析」页上传 PDF/图片（渠道用户默认全部开放）。</div>
 			<div class="perm-row">
 				<label class="perm-item"><el-switch v-model="docai.allow_internal" /> 内部用户</label>
-				<label class="perm-item"><el-switch v-model="docai.allow_manager" /> 渠道经理</label>
-				<label class="perm-item"><el-switch v-model="docai.allow_member" /> 渠道成员</label>
 				<el-button type="primary" size="small" :loading="docaiSaving" @click="saveDocAi">保存</el-button>
 			</div>
 		</div>
