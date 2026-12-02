@@ -2,8 +2,18 @@
   <div class="page--with-nav proposal">
     <AppNav title="计划书生成" back-to="/home" />
 
+    <div v-if="!accessChecked" class="hint" style="margin-top: 12px">正在检查权限…</div>
+    <div v-else-if="!access.allowed" class="hint" style="margin-top: 12px">
+      没有计划书生成权限。渠道员工请联系渠道经理开通。
+    </div>
+    <template v-else>
     <div class="hint" style="margin-top: 12px">
-      选择保险公司 → 输入客户资料 → 系统自动登录门户生成计划书 PDF。仅内部用户可用。
+      选择保险公司 → 输入客户资料 → 系统自动登录门户生成计划书 PDF。
+    </div>
+    <div v-if="!portals.length" class="hint" style="margin-top: 12px">
+      {{ access.scope === 'tenant'
+        ? '请先配置本渠道保险公司账号（可在电脑版「计划书生成 → 保险公司账号」配置）。'
+        : '暂无可用保险公司账号，请联系管理员。' }}
     </div>
 
     <section class="card">
@@ -129,6 +139,8 @@
       </div>
     </section>
 
+    </template>
+
     <van-popup v-model:show="portalPicker" position="bottom" round>
       <van-picker
         :columns="portalColumns"
@@ -148,6 +160,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import {
   createProposalJob,
   getPortals,
+  getProposalAccess,
   getProposalJob,
   getProposalProducts,
   listProposalJobs,
@@ -169,6 +182,8 @@ const submitting = ref(false);
 const loading = ref(false);
 const job = ref<any>(null);
 const history = ref<any[]>([]);
+const accessChecked = ref(false);
+const access = ref<any>({ allowed: false, can_manage: false, scope: '', has_portal: false });
 let timer: any = null;
 let histTimer: any = null;
 
@@ -218,11 +233,24 @@ function onPortalConfirm({ selectedOptions }: any) {
   portalPicker.value = false;
 }
 
+async function loadAccess() {
+  try {
+    const res = await getProposalAccess();
+    if (res?.data) access.value = res.data;
+  } catch {
+    access.value = { allowed: false, can_manage: false, scope: '', has_portal: false };
+  } finally {
+    accessChecked.value = true;
+  }
+}
+
 async function loadPortals() {
   try {
     const res = await getPortals();
     portals.value = res?.data || [];
-    if (portals.value.length && !portalId.value) portalId.value = portals.value[0].id;
+    if (!portals.value.some((p: any) => p.id === portalId.value)) {
+      portalId.value = portals.value[0]?.id || '';
+    }
   } catch (e: any) {
     showToast(e?.message || '加载公司失败');
   }
@@ -333,6 +361,8 @@ function showJob(row: any) {
 }
 
 onMounted(async () => {
+  await loadAccess();
+  if (!access.value.allowed) return;
   await Promise.all([loadPortals(), loadProducts()]);
   loadHistory();
 });

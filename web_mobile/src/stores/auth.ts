@@ -3,12 +3,15 @@ import { computed, ref } from 'vue';
 import { storage } from '@/utils/storage';
 import { getUserInfo } from '@/api/auth';
 import { getDocAiAccess } from '@/api/docai';
+import { getProposalAccess } from '@/api/proposal';
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string>(storage.getToken());
   const user = ref<any>(storage.getUser());
   const docaiAllowed = ref(false);
   const docaiChecked = ref(false);
+  const proposalAllowed = ref(false);
+  const proposalChecked = ref(false);
   const loadingUser = ref(false);
   const validated = ref(false);
 
@@ -60,11 +63,26 @@ export const useAuthStore = defineStore('auth', () => {
     return docaiAllowed.value;
   }
 
+  async function fetchProposalAccess(force = false) {
+    if (proposalChecked.value && !force) return proposalAllowed.value;
+    try {
+      const res = await getProposalAccess();
+      proposalAllowed.value = !!res?.data?.allowed;
+    } catch {
+      proposalAllowed.value = false;
+    } finally {
+      proposalChecked.value = true;
+    }
+    return proposalAllowed.value;
+  }
+
   function clear() {
     token.value = '';
     user.value = null;
     docaiAllowed.value = false;
     docaiChecked.value = false;
+    proposalAllowed.value = false;
+    proposalChecked.value = false;
     validated.value = false;
     storage.clearAuth();
   }
@@ -82,11 +100,14 @@ export const useAuthStore = defineStore('auth', () => {
     needsPasswordChange,
     docaiAllowed,
     docaiChecked,
+    proposalAllowed,
+    proposalChecked,
     loadingUser,
     setToken,
     setUser,
     fetchUser,
     fetchDocaiAccess,
+    fetchProposalAccess,
     clear,
   };
 });

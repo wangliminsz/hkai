@@ -55,7 +55,7 @@ const routes: RouteRecordRaw[] = [
     path: '/proposal',
     name: 'proposal',
     component: () => import('@/views/Proposal.vue'),
-    meta: { title: '计划书生成', internal: true },
+    meta: { title: '计划书生成' },
   },
   {
     path: '/desktop',

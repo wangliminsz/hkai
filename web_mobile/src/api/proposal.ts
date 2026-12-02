@@ -1,6 +1,10 @@
 import { request } from '@/utils/http';
 import { apiUrl } from '@/utils/url';
 
+export function getProposalAccess() {
+  return request<any>({ url: '/api/proposal/access/', method: 'get' });
+}
+
 export function getPortals() {
   return request<any>({ url: '/api/proposal/portals/', method: 'get' });
 }

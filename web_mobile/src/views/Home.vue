@@ -91,8 +91,8 @@ const features = computed<Feature[]>(() => {
   if (auth.docaiAllowed) {
     list.push({ key: 'docai', title: 'AI 文件分析', desc: 'PDF / 图片 → 邮件报告', icon: 'records', color: 'teal', path: '/docai' });
   }
-  if (auth.isInternal) {
-    list.push({ key: 'proposal', title: '计划书生成', desc: '内部用户 · 自动出 PDF', icon: 'notes-o', color: 'amber', path: '/proposal' });
+  if (auth.proposalAllowed) {
+    list.push({ key: 'proposal', title: '计划书生成', desc: '输入客户资料 · 自动出 PDF', icon: 'notes-o', color: 'amber', path: '/proposal' });
   }
   list.push({ key: 'cards', title: '保险图文卡', desc: '计划书 → 图文卡片', icon: 'photo-o', color: 'violet', path: '/cards' });
   list.push({ key: 'profile', title: '个人中心', desc: '账号资料与密码', icon: 'user-o', color: 'slate', path: '/profile' });
@@ -105,6 +105,7 @@ function openFeature(f: Feature) {
 
 onMounted(() => {
   if (!auth.docaiChecked) auth.fetchDocaiAccess();
+  if (!auth.proposalChecked) auth.fetchProposalAccess();
 });
 </script>
 
