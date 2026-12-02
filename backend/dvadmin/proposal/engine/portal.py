@@ -37,10 +37,12 @@ class Portal:
     def __init__(self, headless: bool = False, *, data_dir: Path | None = None,
                  creds: dict | None = None):
         self.headless = headless
+        creds = creds or {}
+        if data_dir is None and creds.get("data_dir"):
+            data_dir = Path(str(creds["data_dir"]))
         self.data_dir = data_dir or (settings.PROJECT_ROOT / ".browser_profile")
         self.artifacts = settings.ARTIFACTS_DIR
         self.artifacts.mkdir(parents=True, exist_ok=True)
-        creds = creds or {}
         self.base = creds.get("base") or settings.YFLIFE_BASE
         self.account = creds.get("account") or settings.YFLIFE_ACCOUNT
         self.password = creds.get("password") or settings.YFLIFE_PASSWORD

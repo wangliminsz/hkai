@@ -64,6 +64,7 @@ import { useBrandStore } from '/@/stores/brand';
 import { APP_TITLE } from '/@/config/brand';
 import ChangePwdDialog from '/@/layout/console/ChangePwdDialog.vue';
 import { getDocAiAccess } from '/@/views/system/docai/api';
+import { getProposalAccess } from '/@/views/system/proposal/api';
 
 const route = useRoute();
 const { locale, t } = useI18n();
@@ -93,21 +94,25 @@ const isInternal = computed(() =>
 );
 const hasTenant = computed(() => !!userInfos.value.tenant_id);
 const docaiAllowed = ref(false);
+const proposalAllowed = ref(false);
 
 const menus = computed(() => {
 	const docai = docaiAllowed.value
 		? [{ path: '/docai', title: t('message.pages.tenantLayout.menu.docai'), icon: 'ele-MagicStick' }]
 		: [];
+	const proposal = proposalAllowed.value
+		? [{ path: '/proposal', title: t('message.pages.tenantLayout.menu.proposal'), icon: 'ele-Document' }]
+		: [];
 	const internal = isInternal.value
 		? [
-			{ path: '/proposal', title: t('message.pages.tenantLayout.menu.proposal'), icon: 'ele-Document' },
 			{ path: '/cardTemplates', title: t('message.pages.tenantLayout.menu.cardTemplates'), icon: 'ele-Setting' },
 			{ path: '/companies', title: t('message.pages.tenantLayout.menu.companies'), icon: 'ele-OfficeBuilding' },
 		]
 		: [];
-	if (!hasTenant.value) return [...docai, ...internal];
+	if (!hasTenant.value) return [...docai, ...proposal, ...internal];
 	return [
 		{ path: '/home', title: t('message.pages.tenantLayout.menu.home'), icon: 'ele-HomeFilled' },
+		...proposal,
 		{ path: '/rag', title: t('message.pages.tenantLayout.menu.rag'), icon: 'ele-Reading' },
 		...docai,
 		...internal,
@@ -149,6 +154,12 @@ onMounted(async () => {
 		docaiAllowed.value = res.code === 2000 && !!res.data?.allowed;
 	} catch {
 		docaiAllowed.value = false;
+	}
+	try {
+		const res: any = await getProposalAccess();
+		proposalAllowed.value = res.code === 2000 && !!res.data?.allowed;
+	} catch {
+		proposalAllowed.value = false;
 	}
 });
 </script>

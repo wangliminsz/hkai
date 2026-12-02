@@ -30,9 +30,11 @@ import { computed, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useUserInfo } from '/@/stores/userInfo';
 import { getDocAiAccess } from '/@/views/system/docai/api';
+import { getProposalAccess } from '/@/views/system/proposal/api';
 
 const { userInfos } = storeToRefs(useUserInfo());
 const docaiAllowed = ref(false);
+const proposalAllowed = ref(false);
 
 const userName = computed(() => userInfos.value.name || userInfos.value.username || '用户');
 const tenantName = computed(() => userInfos.value.tenant_name || '');
@@ -63,9 +65,11 @@ const quicks = computed(() => {
 	if (docaiAllowed.value) {
 		items.push({ path: '/docai', title: 'AI 文件分析', desc: '上传 PDF/图片 → 邮件报告', icon: 'ele-MagicStick' });
 	}
+	if (proposalAllowed.value) {
+		items.push({ path: '/proposal', title: '计划书生成', desc: '输入客户资料 → 自动出单 PDF', icon: 'ele-Document' });
+	}
 	if (isInternal.value) {
 		items.push(
-			{ path: '/proposal', title: '计划书生成', desc: '内部用户可用', icon: 'ele-Document' },
 			{ path: '/cardTemplates', title: '图文卡-模板', desc: '编辑 / 发布卡片模板', icon: 'ele-Setting' },
 			{ path: '/companies', title: '图文卡-公司', desc: '保险公司资料维护', icon: 'ele-OfficeBuilding' }
 		);
@@ -89,6 +93,12 @@ onMounted(async () => {
 		docaiAllowed.value = res.code === 2000 && !!res.data?.allowed;
 	} catch {
 		docaiAllowed.value = false;
+	}
+	try {
+		const res: any = await getProposalAccess();
+		proposalAllowed.value = res.code === 2000 && !!res.data?.allowed;
+	} catch {
+		proposalAllowed.value = false;
 	}
 });
 </script>

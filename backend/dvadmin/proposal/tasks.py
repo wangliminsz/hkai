@@ -79,10 +79,12 @@ def run_proposal_task(job_id: int):
         return None
 
     # extract plain creds BEFORE entering async (avoid lazy DB access in the loop)
+    profile_dir = paths.profile_dir() / f"portal_{job.portal_id or 'default'}"
     portal_creds = {
         "base": job.portal.base_url,
         "account": job.portal.account,
-        "password": job.portal.password,
+        "password": job.portal.get_password(),
+        "data_dir": str(profile_dir),
     }
     text, create_pdf = job.text, job.create_pdf
 

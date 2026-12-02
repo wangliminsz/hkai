@@ -132,6 +132,11 @@ class Users(CoreModel, AbstractUser):
         verbose_name="Google日历ID",
         help_text="该中介的Google日历ID(共享给系统服务账号)",
     )
+    can_generate_proposal = models.BooleanField(
+        default=False,
+        verbose_name="可生成计划书",
+        help_text="渠道经理可在本渠道内指定员工使用计划书生成（账号仍为渠道共享账号）",
+    )
     objects = CustomUserManager()
 
     def set_password(self, raw_password):

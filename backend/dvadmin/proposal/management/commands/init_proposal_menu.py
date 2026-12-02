@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
-"""创建 /proposal 菜单并授权给平台级 internal 角色。幂等。"""
+"""创建 /proposal 菜单并授权给 internal + 全部租户角色。幂等。"""
 from django.core.management.base import BaseCommand
 
 from dvadmin.system.models import Menu, Role, RoleMenuPermission
 
+TENANT_ROLE_KEYS = ("tenant_manager", "tenant_supervisor", "tenant_emp")
+
 
 class Command(BaseCommand):
-    help = "创建 /proposal 菜单并授权给 internal 角色"
+    help = "创建 /proposal 菜单并授权给 internal + 租户角色"
 
     def handle(self, *args, **options):
         menu = Menu.objects.filter(web_path="/proposal").first()
@@ -22,13 +24,12 @@ class Command(BaseCommand):
             )
             self.stdout.write(self.style.SUCCESS(f"created /proposal (id={menu.id})"))
 
-        role = Role.objects.filter(key="internal", tenant__isnull=True).first()
-        if role is None:
-            self.stdout.write(self.style.WARNING("internal 角色不存在, 请先运行 init_internal_role"))
-            return
-        if not RoleMenuPermission.objects.filter(role=role, menu=menu).exists():
-            RoleMenuPermission.objects.create(role=role, menu=menu)
-            self.stdout.write(self.style.SUCCESS("granted /proposal to internal role"))
-        else:
-            self.stdout.write("already granted")
+        roles = list(Role.objects.filter(key="internal", tenant__isnull=True))
+        roles += list(Role.objects.filter(key__in=TENANT_ROLE_KEYS))
+        granted = 0
+        for role in roles:
+            if not RoleMenuPermission.objects.filter(role=role, menu=menu).exists():
+                RoleMenuPermission.objects.create(role=role, menu=menu)
+                granted += 1
+        self.stdout.write(self.style.SUCCESS(f"granted /proposal to {granted} role(s)"))
         self.stdout.write(self.style.SUCCESS("proposal 菜单初始化完成"))
