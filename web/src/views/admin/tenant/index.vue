@@ -101,10 +101,10 @@
 					</el-select>
 				</el-form-item>
 				<el-form-item :label="$t('message.pages.tenant.dialog.enabled')">
-					<el-switch v-model="form.is_active" />
+					<el-switch v-model="form.is_active" style="margin-left:auto" />
 				</el-form-item>
-				<el-form-item :label="$t('message.pages.tenant.dialog.proposalEnabled')">
-					<el-switch v-model="form.proposal_enabled" />
+				<el-form-item :label="$t('message.pages.tenant.dialog.proposalEnabled')" label-width="200px">
+					<el-switch v-model="form.proposal_enabled" style="margin-left:auto" />
 				</el-form-item>
 
 				<el-form-item :label="$t('message.pages.tenant.dialog.expire')">
