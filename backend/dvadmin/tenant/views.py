@@ -450,15 +450,18 @@ class TenantViewSet(CustomModelViewSet):
             "msgs": msgs,
         }, msg=_("Google calendar updated, synced {}, failed {}").format(synced, failed))
 
-    @action(methods=["POST"], detail=True, permission_classes=[IsAuthenticated])
+    @action(methods=["GET", "POST"], detail=True, permission_classes=[IsAuthenticated])
     def sign_name(self, request, pk=None):
         """
-        租户经理(或超管)修改本租户的落款签名(提醒消息末尾的公司名)
-        body: { sign_name: string }(空串=恢复默认, 用公司名/全局签名)
+        租户经理(或超管)查看/修改本租户的落款签名(消息末尾的公司名)
+        GET: 返回当前 sign_name
+        POST body: { sign_name: string }(空串=恢复默认, 用公司名/全局签名)
         """
         instance = Tenant.objects.filter(pk=pk).first()
         if instance is None or not _org_manage_ok(request.user, instance.id):
             return ErrorResponse(msg=_("No permission to manage this tenant's signature settings"))
+        if request.method == "GET":
+            return SuccessResponse(data={"sign_name": instance.sign_name or ""})
         new_sign = (request.data.get("sign_name") or "").strip()
         instance.sign_name = new_sign or None
         instance.save(update_fields=["sign_name"])

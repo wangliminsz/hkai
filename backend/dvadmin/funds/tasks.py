@@ -9,6 +9,7 @@ from django.conf import settings
 
 from . import news, pb, schedule
 from .models import ChannelFeishuGroup, FundBroadcast, NewsSource
+from dvadmin.tenant.signature import resolve_signature
 
 logger = logging.getLogger(__name__)
 
@@ -26,13 +27,19 @@ def broadcast_funds(broadcast_id: int):
         funds = schedule.collect_day_funds(token, weekday, now)
         lot = funds[0]["lot"] if funds else ""
         text = schedule.build_message_from_funds(lot, weekday, funds, now)
-        card = schedule.build_fund_card(lot, weekday, funds, now)
 
         groups = list(ChannelFeishuGroup.objects.filter(enabled=True).select_related("tenant"))
         logs: list[str] = []
         ok = fail = 0
+        card_cache: dict = {}
         for g in groups:
             try:
+                key = g.tenant_id
+                card = card_cache.get(key)
+                if card is None:
+                    card = schedule.build_fund_card(
+                        lot, weekday, funds, now, signature=resolve_signature(g.tenant))
+                    card_cache[key] = card
                 schedule.send_card(g.webhook_url, card)
                 ok += 1
             except Exception as exc:  # noqa: BLE001
@@ -71,22 +78,32 @@ def broadcast_news(broadcast_id: int):
         brief_log = f"[BRIEF] {brief['brief_error']}" if brief.get("brief_error") else ""
         sources_label = " / ".join(dict.fromkeys(labels)) or "-"
         edition = b.edition or "manual"
-        brief_url = report_url = None
-        try:
-            brief_html = news.render_brief_html(brief, sources_label, date_str, edition, now_label)
-            report_html = news.render_report_html(brief, items, sources_label, date_str, edition, now_label)
-            brief_url, report_url = news.publish_html(brief_html, report_html, date_str, edition)
-            logger.info("[NEWS] html links: %s | %s", brief_url, report_url)
-        except Exception as exc:  # noqa: BLE001 - card still goes out without buttons
-            logger.warning("[NEWS] HTML publish failed: %s", exc)
-        card = news.build_card(brief["title"], brief["summary"], sources_label, date_str, now_label,
-                               brief_url=brief_url, report_url=report_url)
 
         groups = list(ChannelFeishuGroup.objects.filter(enabled=True).select_related("tenant"))
         logs: list[str] = [brief_log] if brief_log else []
         ok = fail = 0
+        card_cache: dict = {}
         for g in groups:
             try:
+                key = g.tenant_id
+                card = card_cache.get(key)
+                if card is None:
+                    sig = resolve_signature(g.tenant)
+                    slug = f"t{g.tenant_id}" if g.tenant_id else None
+                    brief_url = report_url = None
+                    try:
+                        brief_html = news.render_brief_html(
+                            brief, sources_label, date_str, edition, now_label, signature=sig)
+                        report_html = news.render_report_html(
+                            brief, items, sources_label, date_str, edition, now_label, signature=sig)
+                        brief_url, report_url = news.publish_html(
+                            brief_html, report_html, date_str, edition, tenant_slug=slug)
+                        logger.info("[NEWS] html links (%s): %s | %s", slug or "-", brief_url, report_url)
+                    except Exception as exc:  # noqa: BLE001 - card still goes out without buttons
+                        logger.warning("[NEWS] HTML publish failed (%s): %s", slug or "-", exc)
+                    card = news.build_card(brief["title"], brief["summary"], sources_label, date_str,
+                                           now_label, brief_url=brief_url, report_url=report_url)
+                    card_cache[key] = card
                 news.send_card(g.webhook_url, card)
                 ok += 1
             except Exception as exc:  # noqa: BLE001
@@ -142,9 +159,15 @@ def broadcast_fund_analysis(broadcast_id: int):
                 text = analysis.qveris_analyze(fund, hs)
                 html = analysis.render_report_html(lot, fund.get("desc") or fund.get("title") or "", fund, text)
                 url = analysis.publish_report(lot, fund, html)
-                card = analysis.build_analysis_card(fund, url)
+                card_cache: dict = {}
                 for g in groups:
                     try:
+                        key = g.tenant_id
+                        card = card_cache.get(key)
+                        if card is None:
+                            card = analysis.build_analysis_card(
+                                fund, url, signature=resolve_signature(g.tenant))
+                            card_cache[key] = card
                         schedule.send_card(g.webhook_url, card)
                         ok += 1
                     except Exception as exc:  # noqa: BLE001

@@ -295,17 +295,24 @@ def qveris_credits(request):
 
 _NEWS_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NEWS_EDITION_RE = re.compile(r"^[0-9A-Za-z_-]{1,40}$")
+_NEWS_TENANT_RE = re.compile(r"^[0-9A-Za-z_-]{1,40}$")
 
 
 @require_GET
-def news_html(request, date: str, edition: str, kind: str):
-    if kind not in ("brief", "report") or not _NEWS_DATE_RE.match(date) or not _NEWS_EDITION_RE.match(edition):
+def news_html(request, date: str, edition: str, kind: str, tenant: str | None = None):
+    if (kind not in ("brief", "report") or not _NEWS_DATE_RE.match(date)
+            or not _NEWS_EDITION_RE.match(edition) or (tenant and not _NEWS_TENANT_RE.match(tenant))):
         raise Http404
+
+    parts = [date, edition]
+    if tenant:
+        parts.append(tenant)
+    parts.append(f"{kind}.html")
 
     content: bytes | None = None
     data_dir = getattr(settings, "NEWS_DATA_DIR", "") or ""
     root = Path(data_dir) if data_dir else Path(settings.BASE_DIR) / "news_data"
-    path = root / date / edition / f"{kind}.html"
+    path = root.joinpath(*parts)
     try:
         if path.is_file():
             content = path.read_bytes()
@@ -317,7 +324,7 @@ def news_html(request, date: str, edition: str, kind: str):
             from dvadmin.cards import cos
             if cos.enabled():
                 prefix = (getattr(settings, "NEWS_COS_PREFIX", "news/") or "news/").strip("/")
-                content = cos.download_bytes(f"{prefix}/{date}/{edition}/{kind}.html")
+                content = cos.download_bytes("/".join([prefix, *parts]))
         except Exception:  # noqa: BLE001
             content = None
 

@@ -16,30 +16,89 @@
 				</div>
 				<el-icon class="q-arrow"><ele-ArrowRight /></el-icon>
 			</router-link>
+			<button v-if="isTenantManager && tenantId" type="button" class="q-card sig-card" @click="openSign">
+				<el-icon class="q-icon"><ele-EditPen /></el-icon>
+				<div class="q-body">
+					<div class="q-title">签名</div>
+					<div class="q-desc">{{ signatureText }}</div>
+				</div>
+				<el-icon class="q-arrow"><ele-ArrowRight /></el-icon>
+			</button>
 		</div>
 
 		<div class="tip">
 			<strong>提示</strong>
 			基金 / 新闻推送会发送到渠道已启用的飞书群；单基金深度分析在「飞书群推送」页由内部用户触发。
 		</div>
+
+		<el-dialog v-model="signVisible" title="签名设置" width="460px" destroy-on-close>
+			<p class="sign-tip">此签名会显示在飞书群推送（基金 / 新闻）的落款处。默认使用公司名称；留空可恢复默认。</p>
+			<el-input v-model="signForm" maxlength="64" show-word-limit placeholder="例如：Ruan Finance（留空 = 公司名）" />
+			<template #footer>
+				<el-button @click="signVisible = false">取消</el-button>
+				<el-button type="primary" :loading="signSaving" @click="saveSign">保存</el-button>
+			</template>
+		</el-dialog>
 	</div>
 </template>
 
 <script setup lang="ts" name="homeWorkspace">
 import { computed, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
+import { ElMessage } from 'element-plus';
 import { useUserInfo } from '/@/stores/userInfo';
 import { getDocAiAccess } from '/@/views/system/docai/api';
 import { getProposalAccess } from '/@/views/system/proposal/api';
+import { GetTenantSignName, UpdateTenantSignName } from './api';
 
 const { userInfos } = storeToRefs(useUserInfo());
 const docaiAllowed = ref(false);
 const proposalAllowed = ref(false);
+const signName = ref('');
+const signVisible = ref(false);
+const signSaving = ref(false);
+const signForm = ref('');
 
 const userName = computed(() => userInfos.value.name || userInfos.value.username || '用户');
 const tenantName = computed(() => userInfos.value.tenant_name || '');
+const tenantId = computed(() => userInfos.value.tenant_id || 0);
+const signatureText = computed(() => signName.value || '默认 = 公司名');
 const isInternal = computed(() => (userInfos.value.role_info || []).some((r: any) => r.key === 'internal'));
 const isTenantManager = computed(() => (userInfos.value.role_info || []).some((r: any) => r.key === 'tenant_manager'));
+
+const openSign = () => {
+	signForm.value = signName.value || '';
+	signVisible.value = true;
+};
+
+const saveSign = async () => {
+	if (!tenantId.value) return;
+	signSaving.value = true;
+	try {
+		const res: any = await UpdateTenantSignName(tenantId.value, (signForm.value || '').trim());
+		if (res.code === 2000) {
+			signName.value = res.data?.sign_name || '';
+			signVisible.value = false;
+			ElMessage.success('签名已更新');
+		} else {
+			ElMessage.error(res.msg || '保存失败');
+		}
+	} catch (e: any) {
+		ElMessage.error(e?.message || '保存失败');
+	} finally {
+		signSaving.value = false;
+	}
+};
+
+const loadSignName = async () => {
+	if (!isTenantManager.value || !tenantId.value) return;
+	try {
+		const res: any = await GetTenantSignName(tenantId.value);
+		if (res.code === 2000) signName.value = res.data?.sign_name || '';
+	} catch {
+		/* ignore */
+	}
+};
 
 const hiText = computed(() => {
 	const h = new Date().getHours();
@@ -100,6 +159,7 @@ onMounted(async () => {
 	} catch {
 		proposalAllowed.value = false;
 	}
+	loadSignName();
 });
 </script>
 
@@ -152,6 +212,20 @@ onMounted(async () => {
 		.q-title { font-size: 15px; font-weight: 600; color: var(--cn-text-strong, #eaeaea); }
 		.q-desc { font-size: 12.5px; color: var(--cn-muted, #b1b4b8); margin-top: 4px; }
 		.q-arrow { color: var(--cn-faint, #8f9297); }
+	}
+
+	.sig-card {
+		width: 100%;
+		text-align: left;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.sign-tip {
+		margin: 0 0 14px;
+		font-size: 12.5px;
+		line-height: 1.7;
+		color: #909399;
 	}
 
 	.tip {

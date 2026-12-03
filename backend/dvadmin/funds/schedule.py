@@ -7,6 +7,8 @@ from datetime import datetime
 import requests
 from django.conf import settings
 
+from dvadmin.tenant.signature import resolve_signature
+
 from . import pb
 
 
@@ -140,7 +142,8 @@ def send_message(webhook: str, text: str) -> None:
         raise RuntimeError(f"Feishu webhook error: {r.json()}")
 
 
-def build_fund_card(lot: str, weekday: int, funds: list[dict], now: datetime | None = None) -> dict:
+def build_fund_card(lot: str, weekday: int, funds: list[dict], now: datetime | None = None,
+                    signature: str | None = None) -> dict:
     """带表头的飞书卡片(替代原来的纯文本 ~~~~~~~~~ 分隔)。"""
     header = f"【今日基金榜单 · {lot}】{WEEKDAY_NAMES[weekday]} {weekday_desc(weekday, now)}"[:148]
     elements: list[dict] = []
@@ -156,8 +159,9 @@ def build_fund_card(lot: str, weekday: int, funds: list[dict], now: datetime | N
         elements.append({"tag": "div", "text": {"tag": "lark_md", "content": content}})
         if i < len(funds) - 1:
             elements.append({"tag": "hr"})
+    sig = signature if signature is not None else resolve_signature(None)
     elements.append({"tag": "note", "elements": [
-        {"tag": "plain_text", "content": f"更多基金信息请访问 {app_homepage()}"}
+        {"tag": "plain_text", "content": f"support by {sig}"}
     ]})
     return {
         "config": {"wide_screen_mode": True},

@@ -40,3 +40,11 @@ export function UpdateTenantSignName(tenant_id: number, sign_name: string) {
 		data: { sign_name },
 	});
 }
+
+// 读取本渠道当前落款签名
+export function GetTenantSignName(tenant_id: number) {
+	return request({
+		url: `/api/tenant/tenant/${tenant_id}/sign_name/`,
+		method: 'get',
+	});
+}

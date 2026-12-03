@@ -18,6 +18,8 @@ urlpatterns = [
     path("news-sources/<int:pk>/", views.news_source_detail, name="funds-news-source-detail"),
     path("news/preview/", views.news_preview, name="funds-news-preview"),
     path("news/html/<str:date>/<str:edition>/<str:kind>/", views.news_html, name="funds-news-html"),
+    path("news/html/<str:date>/<str:edition>/<str:tenant>/<str:kind>/", views.news_html,
+         name="funds-news-html-tenant"),
     path("news/broadcasts/", views.news_broadcasts, name="funds-news-broadcasts"),
     path("news/broadcasts/<int:pk>/", views.news_broadcast_detail, name="funds-news-broadcast-detail"),
 ]

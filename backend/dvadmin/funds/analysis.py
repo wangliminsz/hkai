@@ -18,6 +18,7 @@ import markdown as _md
 from django.conf import settings
 
 from dvadmin.aikeys import resolver as aikey_resolver
+from dvadmin.tenant.signature import resolve_signature
 from dvadmin.aikeys.models import PROVIDER_QVERIS
 
 from . import prompts
@@ -287,7 +288,7 @@ def publish_report(lot: str, fund: dict, html_text: str) -> str | None:
     return None
 
 
-def build_analysis_card(fund: dict, html_url: str | None) -> dict:
+def build_analysis_card(fund: dict, html_url: str | None, signature: str | None = None) -> dict:
     pos = int(fund["rank"]) - 1
     title = f"{fund.get('title', '')}，{ORDINALS[pos]}"
     actions = []
@@ -304,8 +305,9 @@ def build_analysis_card(fund: dict, html_url: str | None) -> dict:
     ]
     if actions:
         elements.append({"tag": "action", "actions": actions})
+    sig = signature if signature is not None else resolve_signature(None)
     elements.append({"tag": "note", "elements": [
-        {"tag": "plain_text", "content": f"更多基金信息请访问 {_opt('HKFUND_APP_HOMEPAGE', 'https://hkfund.favor100.site')}"}
+        {"tag": "plain_text", "content": f"support by {sig}"}
     ]})
     return {
         "config": {"wide_screen_mode": True},
