@@ -20,7 +20,7 @@ from dvadmin.utils.json_response import ErrorResponse, SuccessResponse
 from dvadmin.funds import prompts as fund_prompts
 
 from . import services
-from .models import DocAiJob, DocAiSetting
+from .models import DocAiJob, DocAiSetting, DocAiUserPrompt
 from .permissions import DocAiPermission, access_info
 from .services import (
     MAX_FILE_BYTES,
@@ -87,13 +87,43 @@ def access(request):
     return SuccessResponse(data=data)
 
 
-@api_view(["GET"])
+_MAX_PROMPT_CHARS = 12000
+
+
+def _prompt_payload(user) -> dict:
+    default_prompt = fund_prompts.get_prompt("docai.prompt", services.DEFAULT_PROMPT)
+    row = DocAiUserPrompt.objects.filter(user=user).first()
+    user_prompt = (row.prompt if row else "") or ""
+    return {
+        "default_prompt": default_prompt,
+        "user_prompt": user_prompt,
+        "prompt": user_prompt or default_prompt,
+    }
+
+
+@api_view(["GET", "PUT"])
 @permission_classes([DocAiPermission])
 def prompts_view(request):
-    """Current default analysis prompt (DB override or code default)."""
-    return SuccessResponse(data={
-        "prompt": fund_prompts.get_prompt("docai.prompt", services.DEFAULT_PROMPT),
-    })
+    """当前用户的自定义分析提示词；GET 返回默认值 + 用户覆盖，PUT 保存或清空覆盖。"""
+    if request.method == "PUT":
+        text = str(request.data.get("prompt") or "").strip()[:_MAX_PROMPT_CHARS]
+        row = DocAiUserPrompt.objects.filter(user=request.user).first()
+        if not text:
+            if row is not None:
+                row.delete()
+                logger.info("[DOCAI] prompt reset to default by %s", request.user.username)
+        elif row is None:
+            DocAiUserPrompt.objects.create(
+                user=request.user, prompt=text, creator=request.user,
+                modifier=request.user.username, dept_belong_id=getattr(request.user, "dept_id", None),
+            )
+            logger.info("[DOCAI] prompt saved by %s", request.user.username)
+        elif row.prompt != text:
+            row.prompt = text
+            row.modifier = request.user.username
+            row.save(update_fields=["prompt", "modifier", "update_datetime"])
+            logger.info("[DOCAI] prompt updated by %s", request.user.username)
+    return SuccessResponse(data=_prompt_payload(request.user))
 
 
 @api_view(["GET", "PUT"])
@@ -168,7 +198,10 @@ def analyze(request):
     if not prompt and kind != "text":  # backward compatibility with the old two-field form
         legacy = "prompt_image" if kind == "image" else "prompt_pdf"
         prompt = str(request.data.get(legacy) or "").strip()
-    prompt = prompt[:12000]
+    if not prompt:  # fall back to this user's saved prompt
+        saved = DocAiUserPrompt.objects.filter(user=request.user).first()
+        prompt = (saved.prompt if saved else "") or ""
+    prompt = prompt.strip()[:_MAX_PROMPT_CHARS]
 
     job = DocAiJob.objects.create(
         user=request.user, tenant_id=getattr(request.user, "tenant_id", None),

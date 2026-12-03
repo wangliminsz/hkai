@@ -44,14 +44,18 @@
 				</div>
 
 				<details class="prompts">
-					<summary>分析 Prompt 设置 <span class="hint-inline">PDF / 图片 / 文本共用，可自定义</span></summary>
+					<summary>分析 Prompt 设置 <span class="hint-inline">PDF / 图片 / 文本共用，可自定义并保存到你的账号</span></summary>
 					<div class="prompt-row">
 						<label>分析 Prompt（通用）</label>
 						<el-input v-model="prompt" type="textarea" :rows="8" resize="vertical" spellcheck="false" />
 					</div>
 					<div class="prompt-actions">
-						<el-button size="small" :disabled="!defaultPrompt" @click="restorePrompt">恢复默认</el-button>
-						<span class="muted">留空时使用后台默认 Prompt。</span>
+						<el-button size="small" type="primary" :loading="savingPrompt"
+							:disabled="savingPrompt || restoringPrompt || !promptDirty" @click="savePrompt">保存</el-button>
+						<el-button size="small" :loading="restoringPrompt"
+							:disabled="savingPrompt || restoringPrompt || !defaultPrompt || (!userPrompt && !promptDirty)"
+							@click="restorePrompt">恢复默认</el-button>
+						<span class="muted">{{ promptStatus }}</span>
 					</div>
 				</details>
 			</section>
@@ -112,13 +116,13 @@
 </template>
 
 <script setup lang="ts" name="docai">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { storeToRefs } from 'pinia';
 import { useUserInfo } from '/@/stores/userInfo';
 import { Session } from '/@/utils/storage';
 import { getBaseURL } from '/@/utils/baseUrl';
-import { getDocAiAccess, getDocAiPrompts, analyzeDoc, analyzeDocText, listDocAiJobs, getDocAiJob } from './api';
+import { getDocAiAccess, getDocAiPrompts, saveDocAiPrompt, analyzeDoc, analyzeDocText, listDocAiJobs, getDocAiJob } from './api';
 
 const { userInfos } = storeToRefs(useUserInfo());
 const allowed = ref(true);
@@ -134,7 +138,20 @@ const history = ref<any[]>([]);
 const current = ref<any>(null);
 const prompt = ref('');
 const defaultPrompt = ref('');
+const userPrompt = ref('');
+const savingPrompt = ref(false);
+const restoringPrompt = ref(false);
 let timer: any = null;
+
+const savedPrompt = computed(() => userPrompt.value || defaultPrompt.value);
+const promptDirty = computed(() => (prompt.value || '') !== savedPrompt.value);
+const promptStatus = computed(() => {
+	if (savingPrompt.value) return '保存中…';
+	if (restoringPrompt.value) return '恢复中…';
+	if (promptDirty.value) return '有未保存的修改';
+	if (userPrompt.value) return '已保存为你的自定义 Prompt';
+	return '当前使用后台默认 Prompt';
+});
 
 const statusLabel = (s: string) => ({ queued: '排队中', running: '分析中', succeeded: '已完成', failed: '失败' } as any)[s] || s;
 const statusType = (s: string) => ({ queued: 'info', running: 'primary', succeeded: 'success', failed: 'danger' } as any)[s] || 'info';
@@ -179,18 +196,59 @@ const loadPrompts = async () => {
 	try {
 		const res: any = await getDocAiPrompts();
 		if (res.code === 2000) {
-			defaultPrompt.value = res.data?.prompt || '';
-			prompt.value = defaultPrompt.value;
+			defaultPrompt.value = res.data?.default_prompt ?? res.data?.prompt ?? '';
+			userPrompt.value = res.data?.user_prompt ?? '';
+			prompt.value = userPrompt.value || defaultPrompt.value;
 		}
 	} catch {
 		defaultPrompt.value = '';
+		userPrompt.value = '';
 	}
 };
 
-const restorePrompt = () => {
-	if (!defaultPrompt.value) return;
-	prompt.value = defaultPrompt.value;
-	ElMessage.success('已恢复默认 Prompt');
+const savePrompt = async () => {
+	if (!promptDirty.value || savingPrompt.value) return;
+	savingPrompt.value = true;
+	try {
+		const res: any = await saveDocAiPrompt(prompt.value);
+		if (res.code === 2000) {
+			defaultPrompt.value = res.data?.default_prompt ?? defaultPrompt.value;
+			userPrompt.value = res.data?.user_prompt ?? '';
+			prompt.value = userPrompt.value || defaultPrompt.value;
+			ElMessage.success('已保存，下次进入将默认使用你的 Prompt');
+		} else {
+			ElMessage.error(res.msg || '保存失败');
+		}
+	} catch (e: any) {
+		ElMessage.error(e?.message || '保存失败');
+	} finally {
+		savingPrompt.value = false;
+	}
+};
+
+const restorePrompt = async () => {
+	if (!defaultPrompt.value || restoringPrompt.value) return;
+	if (!userPrompt.value) {
+		prompt.value = defaultPrompt.value;
+		ElMessage.success('已恢复默认 Prompt');
+		return;
+	}
+	restoringPrompt.value = true;
+	try {
+		const res: any = await saveDocAiPrompt('');
+		if (res.code === 2000) {
+			defaultPrompt.value = res.data?.default_prompt ?? defaultPrompt.value;
+			userPrompt.value = '';
+			prompt.value = defaultPrompt.value;
+			ElMessage.success('已恢复默认 Prompt');
+		} else {
+			ElMessage.error(res.msg || '操作失败');
+		}
+	} catch (e: any) {
+		ElMessage.error(e?.message || '操作失败');
+	} finally {
+		restoringPrompt.value = false;
+	}
 };
 
 const poll = (id: number) => {

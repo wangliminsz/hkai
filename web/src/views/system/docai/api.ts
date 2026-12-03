@@ -27,6 +27,9 @@ export function analyzeDocText(text: string, email: string, prompt = '') {
 export function getDocAiPrompts() {
 	return request({ url: '/api/docai/prompts/', method: 'get' });
 }
+export function saveDocAiPrompt(prompt: string) {
+	return request({ url: '/api/docai/prompts/', method: 'put', data: { prompt } });
+}
 export function listDocAiJobs() {
 	return request({ url: '/api/docai/jobs/', method: 'get' });
 }

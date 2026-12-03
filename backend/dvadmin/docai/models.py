@@ -24,6 +24,24 @@ class DocAiSetting(CoreModel):
         return obj
 
 
+class DocAiUserPrompt(CoreModel):
+    """每个用户自定义的分析提示词；为空表示使用后台默认提示词。"""
+
+    user = models.OneToOneField(
+        to=settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        db_constraint=False, related_name="docai_prompt", verbose_name=_("用户"),
+    )
+    prompt = models.TextField(blank=True, default="", verbose_name=_("自定义提示词"))
+
+    class Meta:
+        db_table = "dvadmin_docai_user_prompt"
+        verbose_name = "AI 文件分析提示词"
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return f"{self.user_id}"
+
+
 class DocAiJob(CoreModel):
     """一次分析任务: 上传文件或粘贴文本 -> QVeris 分析 -> HTML 报告 -> 邮件。"""
 
