@@ -103,12 +103,8 @@
 				<el-form-item :label="$t('message.pages.tenant.dialog.enabled')">
 					<el-switch v-model="form.is_active" />
 				</el-form-item>
-				<el-form-item :label="$t('message.pages.tenant.dialog.lineBot')">
-					<el-select v-model="form.line_bot_ids" multiple clearable filterable :placeholder="$t('message.pages.tenant.dialog.lineBotPh')"
-						style="width:100%">
-						<el-option v-for="b in bots" :key="b.id" :value="b.id"
-							:label="$t('message.pages.tenant.dialog.botLabel', { name: b.name, code: b.bot_code, owner: b.tenant_name || $t('message.pages.tenant.dialog.botOther') })" />
-					</el-select>
+				<el-form-item :label="$t('message.pages.tenant.dialog.proposalEnabled')">
+					<el-switch v-model="form.proposal_enabled" />
 				</el-form-item>
 
 				<el-form-item :label="$t('message.pages.tenant.dialog.expire')">
@@ -161,7 +157,6 @@ import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import * as api from '/@/views/system/tenant/api';
-import { GetList as GetLineBots } from '/@/views/system/linebot/api';
 import OrgChartDialog from './components/OrgChartDialog.vue';
 
 const { t } = useI18n();
@@ -181,16 +176,6 @@ const feishuSaving = ref(false);
 
 const orgVisible = ref(false);
 const orgTenant = ref<any>(null);
-const bots = ref<any[]>([]);
-
-const loadBots = async () => {
-	try {
-		const res: any = await GetLineBots({ page: 1, limit: 10000, name: '' });
-		bots.value = (res.data || []).map((b: any) => ({ ...b, tenant_name: b.tenant_info || '' }));
-	} catch (e) {
-		console.error(e);
-	}
-};
 
 const dialogVisible = ref(false);
 const emptyForm = () => ({
@@ -201,11 +186,11 @@ const emptyForm = () => ({
 	contact_phone: '',
 	plan_type: 'trial',
 	is_active: true,
+	proposal_enabled: false,
 	expire_time: undefined as string | undefined,
 	google_calendar_id: '',
 	sign_name: '',
 	remark: '',
-	line_bot_ids: [] as number[],
 });
 const form = ref<any>(emptyForm());
 
@@ -291,12 +276,8 @@ const openAdd = () => {
 	dialogVisible.value = true;
 };
 
-const openEdit = async (row: any) => {
-	// 每次编辑前刷新 bot 列表, 保证"已分配给本渠道的 bot"能准确预选(避免旧列表导致误清空)
-	await loadBots();
+const openEdit = (row: any) => {
 	form.value = { ...emptyForm(), ...row, plan_type: planToRaw(row.plan_type) };
-	// 预选该渠道已分配的 LINE Bot
-	form.value.line_bot_ids = bots.value.filter((b: any) => b.tenant === row.id).map((b: any) => b.id);
 	dialogVisible.value = true;
 };
 
@@ -440,7 +421,6 @@ const del = async () => {
 
 onMounted(() => {
 	load();
-	loadBots();
 });
 </script>
 

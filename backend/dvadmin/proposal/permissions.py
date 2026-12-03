@@ -50,6 +50,12 @@ def proposal_scope(user) -> str | None:
     return None
 
 
+def tenant_proposal_enabled(user) -> bool:
+    """渠道是否已被超管开通计划书生成菜单。"""
+    tenant = getattr(user, "tenant", None)
+    return bool(tenant is not None and getattr(tenant, "proposal_enabled", False))
+
+
 def can_generate(user) -> bool:
     """是否可提交计划书生成任务。"""
     if not user or not getattr(user, "is_authenticated", False):
@@ -57,13 +63,15 @@ def can_generate(user) -> bool:
     if getattr(user, "is_superuser", False):
         return True
     if user_tenant_id(user):
+        if not tenant_proposal_enabled(user):
+            return False
         return is_tenant_manager(user) or bool(getattr(user, "can_generate_proposal", False))
     return is_internal(user)
 
 
 def can_manage_portals(user) -> bool:
-    """是否可维护本渠道保险公司账号（仅渠道经理）。"""
-    return bool(user_tenant_id(user)) and is_tenant_manager(user)
+    """是否可维护本渠道保险公司账号（仅渠道经理, 且渠道已开通计划书生成）。"""
+    return bool(user_tenant_id(user)) and is_tenant_manager(user) and tenant_proposal_enabled(user)
 
 
 class InternalPermission(BasePermission):

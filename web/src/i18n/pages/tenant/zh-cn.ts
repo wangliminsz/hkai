@@ -46,6 +46,7 @@ export default {
                     phonePh: '联系电话',
                     plan: '客户类型',
                     enabled: '是否启用',
+                    proposalEnabled: '是否开通计划书生成菜单',
                     lineBot: '飞书群',
                     lineBotPh: '选择分配给该渠道的飞书群',
                     botLabel: '{name}（{code}）· 归属:{owner}',

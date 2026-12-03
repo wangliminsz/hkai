@@ -46,6 +46,7 @@ export default {
                     phonePh: 'Phone',
                     plan: 'Plan Type',
                     enabled: 'Enabled',
+                    proposalEnabled: 'Enable Proposal Generation',
                     lineBot: 'Feishu Group',
                     lineBotPh: 'Select the Feishu group assigned to this channel',
                     botLabel: '{name} ({code}) · Owned by: {owner}',

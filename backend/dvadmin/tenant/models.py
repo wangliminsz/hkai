@@ -30,6 +30,8 @@ class Tenant(CoreModel):
     plan_type = models.CharField(max_length=32, choices=PLAN_TYPE_CHOICES, default='trial',
                                  verbose_name=_("客户类型"), help_text="试用客户/正式客户")
     is_active = models.BooleanField(default=True, verbose_name=_("是否启用"), help_text="是否启用该租户")
+    proposal_enabled = models.BooleanField(default=False, verbose_name=_("开通计划书生成"),
+                                           help_text="是否向该渠道开放计划书生成菜单(默认关闭, 由超管开通)")
     expire_time = models.DateTimeField(null=True, blank=True, verbose_name=_("服务到期时间"),
                                        help_text="服务到期时间")
     referral_code = models.CharField(max_length=16, unique=True, null=True, blank=True,
