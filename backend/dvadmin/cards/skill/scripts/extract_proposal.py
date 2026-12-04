@@ -442,10 +442,27 @@ def main():
             years_ok = extract_pages_tables(
                 args.pdf, ["說明摘要", "現時假設基礎"], years_path, exclude_keywords=["推廣優惠"]
             )
-    elif product == "aia":
-        years_ok = extract_pages_tables(args.pdf, ["說明摘要"], years_path)
     else:
-        years_ok = extract_pages_tables(args.pdf, ["所有保單年"], years_path)
+        # 其余产品（含 AIA/GF）的年份表关键字由 parser.json 的
+        # tables.years.page_hints / fallback_hints 驱动，新增或改版产品
+        # 只需改配置，避免像 GF 改版后仍硬编码「所有保單年」而漏抓。
+        import sys as _sys
+        from pathlib import Path as _Path
+        _sys.path.insert(0, str(_Path(__file__).resolve().parent))
+        try:
+            import product_registry
+            years_cfg = product_registry.load_parser(product).get("tables", {}).get("years", {})
+        except Exception:
+            years_cfg = {}
+        hints = years_cfg.get("page_hints") or ["所有保單年"]
+        fallback_hints = years_cfg.get("fallback_hints") or []
+        years_ok = False
+        for keywords in (hints, fallback_hints):
+            if not keywords:
+                continue
+            years_ok = extract_pages_tables(args.pdf, keywords, years_path)
+            if years_ok:
+                break
 
     results = {
         "首页信息": extract_first_page(args.pdf, os.path.join(args.output_dir, f"{base}-首页信息.md")),

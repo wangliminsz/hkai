@@ -68,6 +68,9 @@
       "page_hints": [
         "說明摘要"
       ],
+      "fallback_hints": [
+        "詳細說明"
+      ],
       "cash": {
         "cols": {
           "year": 0,
