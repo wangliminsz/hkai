@@ -13,6 +13,7 @@ export default {
                     cardTemplates: 'Card Templates',
                     companies: 'Card Companies',
                     funds: 'Fund Broadcast',
+                    feishuGroups: 'Feishu Groups',
                     docai: 'AI Document Analysis',
                     prompts: 'AI Prompts',
                     news: 'News Push',

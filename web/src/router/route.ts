@@ -216,6 +216,15 @@ export const staticRoutes: Array<RouteRecordRaw> = [
 				},
 			},
 			{
+				path: '/admin/feishu-groups',
+				name: 'adminFeishuGroups',
+				component: () => import('/@/views/admin/feishuGroups/index.vue'),
+				meta: {
+					proNotify: 'proNotify',
+					roles: ['admin'],
+				},
+			},
+			{
 				path: '/admin/news',
 				name: 'adminNews',
 				component: () => import('/@/views/admin/news/index.vue'),

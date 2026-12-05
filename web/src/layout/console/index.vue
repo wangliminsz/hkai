@@ -95,6 +95,7 @@ const menus = computed(() => [
 	{ path: '/admin/newsSources', title: t('message.pages.consoleLayout.menu.newsSources'), icon: 'ele-MessageBox' },
 	{ path: '/admin/news', title: t('message.pages.consoleLayout.menu.news'), icon: 'ele-Notification' },
 	{ path: '/admin/funds', title: t('message.pages.consoleLayout.menu.funds'), icon: 'ele-TrendCharts' },
+	{ path: '/admin/feishu-groups', title: t('message.pages.consoleLayout.menu.feishuGroups'), icon: 'ele-ChatDotRound' },
 	{ path: '/admin/docai', title: t('message.pages.consoleLayout.menu.docai'), icon: 'ele-MagicStick' },
 	{ path: '/admin/prompts', title: t('message.pages.consoleLayout.menu.prompts'), icon: 'ele-MagicStick' },
 	{ path: '/admin/superadmin', title: t('message.pages.consoleLayout.menu.superadmin'), icon: 'ele-UserFilled' },

@@ -8,6 +8,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.cache import cache
 from django.http import Http404, HttpResponse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET
 from rest_framework.decorators import api_view, permission_classes
@@ -15,6 +16,7 @@ from rest_framework.permissions import BasePermission
 
 from dvadmin.proposal.permissions import InternalPermission
 from dvadmin.utils.json_response import ErrorResponse, SuccessResponse
+from dvadmin.utils.permission import SuperuserPermission
 
 from . import news, pb, schedule
 from . import prompts as prompts_store
@@ -96,6 +98,72 @@ def group_detail(request, pk: int):
         obj.enabled = bool(request.data.get("enabled"))
     obj.save()
     return SuccessResponse(data=_serialize_group(obj), msg=_("已保存"))
+
+
+# --------------------------------------------------------------------------
+# 超管: 全部渠道飞书群(跨渠道查看 / 一键启停)
+# --------------------------------------------------------------------------
+
+def _serialize_admin_group(g: ChannelFeishuGroup) -> dict:
+    tenant = g.tenant if g.tenant_id else None
+    return {
+        "id": g.id, "name": g.name, "webhook_url": g.webhook_url,
+        "enabled": g.enabled, "remark": g.remark,
+        "tenant_id": g.tenant_id,
+        "tenant_name": tenant.name if tenant else "",
+        "tenant_code": tenant.tenant_code if tenant else "",
+        "created_at": g.create_datetime.strftime("%Y-%m-%d %H:%M:%S") if g.create_datetime else None,
+    }
+
+
+@api_view(["GET"])
+@permission_classes([SuperuserPermission])
+def admin_groups(request):
+    """超管: 列出全部渠道的飞书群(含所属渠道)。"""
+    rows = (
+        ChannelFeishuGroup.objects.select_related("tenant")
+        .order_by("tenant__name", "-id")
+    )
+    items = [_serialize_admin_group(g) for g in rows]
+    return SuccessResponse(data={
+        "items": items,
+        "total": len(items),
+        "enabled": sum(1 for g in items if g["enabled"]),
+    })
+
+
+@api_view(["PUT", "POST"])
+@permission_classes([SuperuserPermission])
+def admin_group_toggle(request, pk: int):
+    """超管: 单个飞书群启用/停用(不传 enabled 则切换)。"""
+    obj = ChannelFeishuGroup.objects.select_related("tenant").filter(id=pk).first()
+    if obj is None:
+        return ErrorResponse(msg=_("群不存在"))
+    if "enabled" in request.data:
+        obj.enabled = bool(request.data.get("enabled"))
+    else:
+        obj.enabled = not obj.enabled
+    obj.save(update_fields=["enabled", "update_datetime"])
+    return SuccessResponse(data=_serialize_admin_group(obj),
+                           msg=_("已启用") if obj.enabled else _("已停用"))
+
+
+@api_view(["POST"])
+@permission_classes([SuperuserPermission])
+def admin_groups_bulk(request):
+    """超管: 一键启用/停用全部渠道飞书群(可传 tenant_id 仅针对某渠道)。"""
+    if "enabled" not in request.data:
+        return ErrorResponse(msg=_("请指定启用或停用"))
+    enabled = bool(request.data.get("enabled"))
+    qs = ChannelFeishuGroup.objects.all()
+    tenant_id = request.data.get("tenant_id")
+    if tenant_id not in (None, ""):
+        qs = qs.filter(tenant_id=tenant_id)
+    count = qs.update(enabled=enabled, update_datetime=timezone.now())
+    return SuccessResponse(
+        data={"updated": count, "enabled": enabled},
+        msg=_("已全部启用") if enabled else _("已全部停用"),
+    )
 
 
 # --------------------------------------------------------------------------

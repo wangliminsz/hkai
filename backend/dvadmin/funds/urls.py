@@ -5,6 +5,9 @@ from . import views
 urlpatterns = [
     path("groups/", views.groups, name="funds-groups"),
     path("groups/<int:pk>/", views.group_detail, name="funds-group-detail"),
+    path("admin/groups/", views.admin_groups, name="funds-admin-groups"),
+    path("admin/groups/<int:pk>/toggle/", views.admin_group_toggle, name="funds-admin-group-toggle"),
+    path("admin/groups/bulk/", views.admin_groups_bulk, name="funds-admin-groups-bulk"),
     path("schedule/", views.schedule_preview, name="funds-schedule"),
     path("broadcasts/", views.broadcasts, name="funds-broadcasts"),
     path("broadcasts/<int:pk>/", views.broadcast_detail, name="funds-broadcast-detail"),

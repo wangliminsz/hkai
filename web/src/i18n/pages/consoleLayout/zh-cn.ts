@@ -13,6 +13,7 @@ export default {
                     cardTemplates: '图文卡-模板',
                     companies: '图文卡-公司',
                     funds: '基金推送',
+                    feishuGroups: '飞书群列表',
                     docai: 'AI 文件分析',
                     prompts: 'AI 提示词',
                     news: '新闻推送',
