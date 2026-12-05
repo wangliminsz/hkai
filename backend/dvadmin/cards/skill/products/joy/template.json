@@ -19,12 +19,12 @@
   "copy": {
     "label": "储蓄寿险",
     "plan_short": "尚悦人生",
-    "variant": "特级计划",
+    "variant": "特选/特级计划",
     "variant_labels": {
       "wise": "特级计划",
       "smart": "特选计划"
     },
-    "plan_default": "尚悅人生-特选/特級計劃",
+    "plan_default": "尚悅人生壽險計劃-特选/特級計劃",
     "english_name": "LifeDeluxe Insurance Plan",
     "audience": "中产 · 白领 · 金领",
     "audience_long": "中产家庭、白领与金领——以可控保费建立终身保障与稳健增值",
@@ -192,7 +192,7 @@
           {
             "k": "保证现金价值",
             "v": "逐年递增",
-            "note": "经济环境如何均提供"
+            "note": "无论经济环境好坏，均有提供"
           },
           {
             "k": "终期红利",
@@ -283,7 +283,7 @@
           },
           {
             "tag": "04",
-            "title": "10年缴清 · 终身受保",
+            "title": "{info.premium_term} 年缴清 · 终身受保",
             "body": "缴费年期短、保障年期长，尽早锁定终身保障"
           }
         ]
