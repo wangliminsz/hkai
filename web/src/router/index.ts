@@ -30,6 +30,7 @@ const storesThemeConfig = useThemeConfig(pinia);
 const {themeConfig} = storeToRefs(storesThemeConfig);
 const {isRequestRoutes} = themeConfig.value;
 import {useUserInfo} from "/@/stores/userInfo";
+import {clearAuth, getRefreshToken, handleAuthExpired, isPublicAuthPath, isTokenExpired, refreshAccessToken} from "/@/utils/auth";
 const { userInfos } = storeToRefs(useUserInfo());
 
 /**
@@ -147,7 +148,25 @@ router.beforeEach(async (to, from, next) => {
     checkToken()
     NProgress.configure({showSpinner: false});
     if (to.meta.title) NProgress.start();
-    const token = Session.get('token');
+    let token = Session.get('token');
+    // 主动校验 JWT 是否过期：能续期则静默续期，否则直接引导重新登录(避免整页并发 401 刷屏)
+    if (token && isTokenExpired(token)) {
+        if (isPublicAuthPath(to.path)) {
+            // 登录/注册页不应带着过期 token 继续走后面的"已登录"分支
+            clearAuth();
+            token = null;
+        } else {
+            const refreshed = getRefreshToken() ? await refreshAccessToken() : null;
+            if (refreshed) {
+                token = refreshed;
+            } else {
+                handleAuthExpired({navigate: false});
+                next({path: '/login', query: to.path === '/' ? {} : {redirect: to.fullPath}});
+                NProgress.done();
+                return;
+            }
+        }
+    }
     if (token && needsFastCrud(to.path)) {
         try {
             await ensureFastCrud();

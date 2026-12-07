@@ -14,6 +14,7 @@ import VueGridLayout from 'vue-grid-layout';
 import piniaPersist from 'pinia-plugin-persist';
 import pinia from './stores';
 import { setFastCrudApp } from '/@/plugin/fastCrud';
+import { initAuthLifecycle } from '/@/utils/auth';
 import 'font-awesome/css/font-awesome.min.css';
 import '/@/assets/iconfont/iconfont.css'; //引入css
 import '/@/assets/iconfont/iconfont-01/iconfont.css'; //引入css
@@ -26,6 +27,7 @@ import 'element-tree-line/dist/style.css'
 
 let app = createApp(App);
 setFastCrudApp(app);
+initAuthLifecycle();
 
 // scanAndInstallPlugins(app); // 已停用(见上方 import 注释)
 

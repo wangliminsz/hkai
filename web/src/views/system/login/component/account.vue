@@ -63,6 +63,7 @@ import { useThemeConfig } from '/@/stores/themeConfig';
 import { initFrontEndControlRoutes } from '/@/router/frontEnd';
 import { initBackEndControlRoutes } from '/@/router/backEnd';
 import { Session } from '/@/utils/storage';
+import { setAuthTokens } from '/@/utils/auth';
 import { NextLoading } from '/@/utils/loading';
 import mittBus from '/@/utils/mitt';
 import * as loginApi from '/@/views/system/login/api';
@@ -145,7 +146,7 @@ export default defineComponent({
 					const { data } = res;
 					Cookies.set('username', res.data.username);
 					Session.remove('userInfo'); // 丢弃旧会话缓存的用户信息(如旧的 pwd_change_count), 避免首登改密被绕过
-					Session.set('token', res.data.access);
+					setAuthTokens(res.data.access, res.data.refresh);
 					useUserInfo().setPwdChangeCount(data.pwd_change_count);
 					if (data.pwd_change_count == 0) {
 						state.loading.signIn = false;

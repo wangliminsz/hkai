@@ -1,17 +1,26 @@
 import axios from 'axios';
 import { get } from 'lodash-es';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import type { Action } from 'element-plus';
 import { i18n } from '/@/i18n/index';
 
 // @ts-ignore
 import { errorLog, errorCreate } from './tools.ts';
 // import { env } from "/src/utils/util.env";
 // import { useUserStore } from "../store/modules/user";
-import { Local, Session } from '/@/utils/storage';
+import { Local } from '/@/utils/storage';
 import qs from 'qs';
 import { getBaseURL } from './baseUrl';
 import { successMessage } from './message.js';
+import {
+	getAccessToken,
+	getRefreshToken,
+	handleAuthExpired,
+	isAuthEndpoint,
+	isAuthError,
+	isPublicRoute,
+	isTokenExpired,
+	markAuthError,
+	refreshAccessToken,
+} from '/@/utils/auth';
 /**
  * @description 创建请求实例
  */
@@ -42,10 +51,24 @@ function createService() {
 	});
 	// 请求拦截
 	service.interceptors.request.use(
-		(config) => {
+		async (config) => {
+			// 主动判断 access token 是否过期：优先静默续期，续期失败则统一登出，避免发出一堆必然 401 的请求
+			let token = getAccessToken();
+			if (token && !isPublicRoute() && !isAuthEndpoint(config.url)) {
+				if (isTokenExpired(token)) {
+					const refreshed = getRefreshToken() ? await refreshAccessToken() : null;
+					if (refreshed) {
+						token = refreshed;
+					} else {
+						handleAuthExpired();
+						return Promise.reject(markAuthError(new Error('SESSION_EXPIRED')));
+					}
+				}
+			}
+			if (!config.headers) config.headers = {};
+			if (token) config.headers.Authorization = 'JWT ' + token;
 			// 统一发送当前语言(后端 get_title 可用 Accept-Language 兜底解析菜单标题语言)
 			const lang = (Local.get('themeConfig') as any)?.globalI18n || i18n.global.locale.value || 'en';
-			if (!config.headers) config.headers = {};
 			config.headers['Accept-Language'] = lang;
 			return config;
 		},
@@ -84,17 +107,10 @@ function createService() {
 						// window.location.reload();
 						break;
 					case 401:
-						// Local.clear();
-						Session.clear();
-						dataAxios.msg = i18n.global.t('message.common.authFailed');
-						ElMessageBox.alert(dataAxios.msg, i18n.global.t('message.common.prompt'), {
-							confirmButtonText: 'OK',
-							callback: (action: Action) => {
-								// window.location.reload();
-							},
-						});
-						errorCreate(`${dataAxios.msg}: ${response.config.url}`);
-						break;
+					case 4001:
+						// 登录过期统一处理：只提示一次、只跳转一次，避免并发请求刷屏
+						handleAuthExpired();
+						return Promise.reject(markAuthError({ code, msg: dataAxios.msg, data: dataAxios.data }));
 					case 2000:
 						// @ts-ignore
 						if (response.config.unpack === false) {
@@ -113,22 +129,27 @@ function createService() {
 				return Promise.reject(dataAxios);
 			}
 		},
-		(error) => {
+		async (error) => {
+			if (isAuthError(error)) return Promise.reject(error);
 			const status = get(error, 'response.status');
+			// HTTP 401：先尝试用 refresh token 静默续期并重放原请求，失败才统一登出
+			if (status === 401) {
+				const config = error.config || {};
+				if (!config.__authRetried && !isAuthEndpoint(config.url) && getRefreshToken()) {
+					const refreshed = await refreshAccessToken();
+					if (refreshed) {
+						config.__authRetried = true;
+						config.headers = config.headers || {};
+						config.headers.Authorization = `JWT ${refreshed}`;
+						return service(config);
+					}
+				}
+				handleAuthExpired();
+				return Promise.reject(markAuthError(error));
+			}
 			switch (status) {
 				case 400:
 					error.message = i18n.global.t('message.common.requestError');
-					break;
-				case 401:
-					// Local.clear();
-					Session.clear();
-					error.message = i18n.global.t('message.common.authExpired');
-					ElMessageBox.alert(error.message, i18n.global.t('message.common.prompt'), {
-						confirmButtonText: 'OK',
-						callback: (action: Action) => {
-							window.location.reload();
-						},
-					});
 					break;
 				case 403:
 					error.message = i18n.global.t('message.common.accessDenied');
@@ -161,10 +182,6 @@ function createService() {
 					break;
 			}
 			errorLog(error);
-			if (status === 401) {
-				// const userStore = useUserStore();
-				// userStore.logout();
-			}
 			return Promise.reject(error);
 		}
 	);
@@ -187,7 +204,7 @@ function createRequestFunction(service: any) {
 		};
 		Object.assign(configDefault, config);
 		// const token = userStore.getToken;
-		const token = Session.get('token');
+		const token = getAccessToken();
 		if (token != null) {
 			// @ts-ignore
 			configDefault.headers.Authorization = 'JWT ' + token;
