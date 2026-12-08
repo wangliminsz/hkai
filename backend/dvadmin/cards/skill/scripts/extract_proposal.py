@@ -207,40 +207,205 @@ def clean_text(text):
     return "\n".join(result)
 
 
+# ── PRU (保誠 Prudential HK) 计划书适配 ──────────────────────
+# PRU 的「銷售說明文件」版式与 YF/GF 不同:
+#   - 摘要/受保人资料在第 3 页（不是第 1 页）
+#   - 现金价值表在第 4 页，标题「退保價值之説明摘要」(説明 = U+8AAC)
+#   - 情景表在第 6/7 页，标题「不同投資回報下的說明」
+#   - pdfplumber 的 lines 策略会把 5 个保单年合成一格，且年度列丢失；
+#     这里改用文字的 y 坐标重新聚合成行，列顺序与 GF parser 的
+#     years.cash / scenario.cash 完全一致。
+# 只在检测到 PRU 时启用，不改变其他保险公司的行为。
+
+_PRU_YEARS_HEADER = [
+    "保單年度終結", "繳付保費總額", "保證金額(A)",
+    "累積歸原紅利(B)", "終期紅利(C)", "退保價值總額(A)+(B)+(C)",
+]
+_PRU_SCEN_CASH_HEADER = [
+    "保單年度終結", "繳付保費總額", "保證金額(A)",
+    "悲觀情景累積歸原紅利(B)", "悲觀情景終期紅利(C)", "悲觀情景退保價值總額(A)+(B)+(C)",
+    "樂觀情景累積歸原紅利(D)", "樂觀情景終期紅利(E)", "樂觀情景退保價值總額(A)+(D)+(E)",
+]
+_PRU_SCEN_DEATH_HEADER = [
+    "保單年度終結", "繳付保費總額", "最低身故賠償(A)", "保證現金價值(B)",
+    "悲觀情景累積歸原紅利(C)", "悲觀情景終期紅利(D)", "悲觀情景身故賠償總額",
+    "樂觀情景累積歸原紅利(E)", "樂觀情景終期紅利(F)", "樂觀情景身故賠償總額",
+]
+
+
+def _is_pru_proposal(first_text):
+    """PRU 建议书的封面特征：保險計劃建議書 + 保誠/PRUDENTIAL。"""
+    t = first_text or ""
+    return (
+        ("保險計劃建議書" in t or "保险计划建议书" in t)
+        and ("保誠" in t or "保诚" in t or "PRUDENTIAL" in t.upper())
+    )
+
+
+def _words_to_rows(page, y_tol=4):
+    """把一页 pdfplumber words 按 top 坐标聚成视觉行（每行内按 x 排序）。"""
+    words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
+    words.sort(key=lambda w: (w["top"], w["x0"]))
+    rows = []
+    for w in words:
+        if rows and abs(rows[-1]["top"] - w["top"]) <= y_tol:
+            rows[-1]["words"].append(w)
+        else:
+            rows.append({"top": w["top"], "words": [w]})
+    for r in rows:
+        r["words"].sort(key=lambda w: w["x0"])
+    return rows
+
+
+def _pru_year_and_values(row):
+    """从一行 words 中取 (保单年度, 后续数值列表)；非数据行返回 (None, None)。"""
+    words = row["words"]
+    toks = [w["text"] for w in words]
+    if not toks:
+        return None, None
+    if re.fullmatch(r"\d+", toks[0]) and words[0]["x0"] < 110:
+        return toks[0], toks[1:]
+    if toks[0] == "@ANB" and len(toks) >= 2:
+        return "@ANB " + toks[1], toks[2:]
+    return None, None
+
+
+def _pru_rows_to_data(rows, ncols):
+    data = []
+    for row in rows:
+        year, vals = _pru_year_and_values(row)
+        if year is None:
+            continue
+        vals = [v for v in (vals or []) if re.search(r"\d", v)]
+        if len(vals) < max(3, ncols - 2):
+            continue
+        out = [year] + vals[: ncols - 1]
+        out += [""] * (ncols - len(out))
+        data.append(out[:ncols])
+    return data
+
+
+def _pru_find_pages(pdf_path, include, exclude=None, kind_of=None):
+    exclude = exclude or []
+    doc = pdfium.PdfDocument(pdf_path)
+    found = []
+    for i in range(len(doc)):
+        page = doc[i]
+        text_page = page.get_textpage()
+        text = text_page.get_text_range()
+        text_page.close()
+        page.close()
+        clean = re.sub(r"\s+", "", text)
+        if all(k in clean for k in include) and not any(k in clean for k in exclude):
+            found.append((i + 1, text, kind_of(clean) if kind_of else ""))
+    doc.close()
+    return found
+
+
+def extract_pru_years(pdf_path, out_path):
+    """PRU 第 4 页「退保價值之説明摘要」→ 6 列现金价值表。"""
+    pages = _pru_find_pages(
+        pdf_path, ["退保價值之説明摘要"], exclude=["不同投資回報"]
+    )
+    if not pages:
+        return False
+    page_no = pages[0][0]
+    with pdfplumber.open(pdf_path) as pdf:
+        rows = _words_to_rows(pdf.pages[page_no - 1])
+    data = _pru_rows_to_data(rows, len(_PRU_YEARS_HEADER))
+    md = _to_markdown(_PRU_YEARS_HEADER, data)
+    if not md:
+        return False
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(
+            f"<!-- Page {page_no} -->\n\n"
+            f"## 退保價值之説明摘要（現時假設基礎）\n\n{md}"
+        )
+    return True
+
+
+def _pru_scenario_kind(clean):
+    head = clean.split("不同投資回報下的說明")[0][-40:]
+    return "death" if "身故賠償" in head else "cash"
+
+
+def extract_pru_scenario(pdf_path, out_path):
+    """PRU 第 6/7 页「不同投資回報下的說明」→ 9/10 列情景表。"""
+    pages = _pru_find_pages(
+        pdf_path, ["不同投資回報下的說明"], kind_of=_pru_scenario_kind
+    )
+    if not pages:
+        return False
+    parts = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for page_no, _text, kind in pages:
+            header = _PRU_SCEN_DEATH_HEADER if kind == "death" else _PRU_SCEN_CASH_HEADER
+            rows = _words_to_rows(pdf.pages[page_no - 1])
+            data = _pru_rows_to_data(rows, len(header))
+            md = _to_markdown(header, data)
+            if not md:
+                continue
+            label = "身故賠償" if kind == "death" else "退保價值"
+            parts.append(
+                f"<!-- Page {page_no} -->\n\n"
+                f"## {label} · 不同投資回報下的說明\n\n{md}"
+            )
+    if not parts:
+        return False
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write("\n\n---\n\n".join(parts))
+    return True
+
+
 # ── 各模块提取 ────────────────────────────────────────────────
 
 
-def extract_first_page(pdf_path, out_path):
-    """首页：pdfplumber 表格 + pypdfium2 文本（去表格重复）。"""
+def extract_first_page(pdf_path, out_path, page_numbers=None):
+    """首页信息：pdfplumber 表格 + pypdfium2 文本（去表格重复）。
+
+    page_numbers: 1-based 页码列表，默认 [1]。PRU 的建议书摘要/受保人
+    资料在第 3 页，调用方传 [1, 3]，这样 parser 才能拿到姓名/年龄/保费。
+    """
+    page_numbers = page_numbers or [1]
     tables_md = []
     table_cell_texts = set()
     with pdfplumber.open(pdf_path) as pdf:
-        page = pdf.pages[0]
-        raw_tables = page.extract_tables()
-        for raw in raw_tables:
-            md = clean_table(raw)
-            if md:
-                tables_md.append(md)
-                for row in raw:
-                    for cell in row:
-                        if cell:
-                            for val in str(cell).split("\n"):
-                                v = re.sub(r"\s+", "", val.strip())
-                                if v:
-                                    table_cell_texts.add(v)
+        for page_no in page_numbers:
+            if page_no < 1 or page_no > len(pdf.pages):
+                continue
+            page = pdf.pages[page_no - 1]
+            raw_tables = page.extract_tables()
+            for raw in raw_tables:
+                md = clean_table(raw)
+                if md:
+                    tables_md.append(md)
+                    for row in raw:
+                        for cell in row:
+                            if cell:
+                                for val in str(cell).split("\n"):
+                                    v = re.sub(r"\s+", "", val.strip())
+                                    if v:
+                                        table_cell_texts.add(v)
 
     doc = pdfium.PdfDocument(pdf_path)
-    page = doc[0]
-    text_page = page.get_textpage()
-    raw_text = text_page.get_text_range()
-    text_page.close()
-    page.close()
+    raw_texts = []
+    for page_no in page_numbers:
+        if page_no < 1 or page_no > len(doc):
+            continue
+        page = doc[page_no - 1]
+        text_page = page.get_textpage()
+        raw_texts.append(text_page.get_text_range())
+        text_page.close()
+        page.close()
     doc.close()
+    raw_text = "\n".join(raw_texts)
 
     if len(raw_text.strip()) < 10:
         return False
 
-    if table_cell_texts:
+    # 单页（YF 等）去掉与表格重复的文本行；多页（PRU）保留文本，
+    # 避免把摘要页的标签/数值一并删掉。
+    if table_cell_texts and len(page_numbers) == 1:
         lines = raw_text.split("\n")
         deduped = []
         for line in lines:
@@ -385,12 +550,23 @@ def main():
         import json
         try:
             doc = pdfium.PdfDocument(args.pdf)
-            first_text = doc[0].get_textpage().get_text_range() if len(doc) > 0 else ""
+            total_pages = len(doc)
+            first_text = doc[0].get_textpage().get_text_range() if total_pages > 0 else ""
+            # PRU 建议书封面只写「保險計劃建議書」，计划名/产品代号在摘要页
+            # （第 3 页）。检测到 PRU 封面时多读几页，避免误判为 unknown。
+            probe_text = first_text
+            if _is_pru_proposal(first_text) and total_pages > 1:
+                extras = []
+                for i in range(1, min(total_pages, 5)):
+                    tp = doc[i].get_textpage()
+                    extras.append(tp.get_text_range())
+                    tp.close()
+                probe_text = first_text + "\n" + "\n".join(extras)
             doc.close()
         except Exception as exc:
             print(f"[detect-only] PDF read failed: {exc}", file=sys.stderr)
             sys.exit(2)
-        product = detect_product(first_text)
+        product = detect_product(probe_text)
         # 尝试提取 plan_name (用于 UI 展示) —— 数据驱动：product_registry 会
         # 返回含 signature 关键字的首行作为 plan_name。
         plan_name = ""
@@ -399,13 +575,13 @@ def main():
         _sys.path.insert(0, str(_Path(__file__).resolve().parent))
         try:
             import product_registry
-            _product, _plan = product_registry.detect_product(first_text)
+            _product, _plan = product_registry.detect_product(probe_text)
             if _product == product:
                 plan_name = _plan
         except Exception:
             pass
         if not plan_name:
-            for line in first_text.splitlines():
+            for line in probe_text.splitlines():
                 line = line.strip()
                 # 通用兜底：取第一条含「計劃 / 计划 / Plan」的行
                 if any(k in line for k in ("計劃", "计划", "Plan")):
@@ -433,10 +609,16 @@ def main():
     first_text = doc[0].get_textpage().get_text_range() if len(doc) > 0 else ""
     doc.close()
     product = detect_product(first_text)
-    print(f"[detect] product={product}")
+    is_pru = _is_pru_proposal(first_text)
+    if is_pru:
+        print("[detect] product=pru (PRU adapter)")
+    else:
+        print(f"[detect] product={product}")
 
     years_path = os.path.join(args.output_dir, f"{base}-所有保单年.md")
-    if product.startswith("ci") or product == "joy":
+    if is_pru:
+        years_ok = extract_pru_years(args.pdf, years_path)
+    elif product.startswith("ci") or product == "joy":
         years_ok = extract_pages_tables(args.pdf, ["附加說明文件", "現時假設基礎"], years_path)
         if not years_ok:
             years_ok = extract_pages_tables(
@@ -464,14 +646,23 @@ def main():
             if years_ok:
                 break
 
+    scenario_path = os.path.join(args.output_dir, f"{base}-不同投资回报.md")
     results = {
-        "首页信息": extract_first_page(args.pdf, os.path.join(args.output_dir, f"{base}-首页信息.md")),
-        "所有保单年": years_ok,
-        "不同投资回报": extract_pages_tables(
+        "首页信息": extract_first_page(
             args.pdf,
-            ["不同投資回報下的說明"],
-            os.path.join(args.output_dir, f"{base}-不同投资回报.md"),
-            with_titles=True,
+            os.path.join(args.output_dir, f"{base}-首页信息.md"),
+            page_numbers=[1, 3] if is_pru else None,
+        ),
+        "所有保单年": years_ok,
+        "不同投资回报": (
+            extract_pru_scenario(args.pdf, scenario_path)
+            if is_pru
+            else extract_pages_tables(
+                args.pdf,
+                ["不同投資回報下的說明"],
+                scenario_path,
+                with_titles=True,
+            )
         ),
     }
 
@@ -492,10 +683,10 @@ def main():
         hint = (
             f"\n[extract_proposal] 警告: PDF 中没有提取到以下关键表格: {missing_sections}\n"
             f"  本系统只处理「计划书」(policy illustration), 通常文件名包含「计划书」\n"
-            f"  且正文包含「所有保单年」+「不同投资回报下的说明」等表格.\n"
+            f"  且正文包含保单年度演示表 + 不同投资回报情境表.\n"
             f"  如果你上传的是「产品介绍」「产品手册」「合同条款」「单张宣传页」等\n"
             f"  营销/法律文件, 它们不含演示数据, 无法生成保单摘要卡片.\n"
-            f"  请从万通保险顾问系统重新下载带数据表的「计划书」PDF 后再上传.\n"
+            f"  请从保险公司的顾问系统重新下载带数据表的「计划书」PDF 后再上传.\n"
         )
         print(hint, file=sys.stderr)
         # exit 2 → 上游 pipeline 会把 stderr 拼进 PipelineError 抛给前端

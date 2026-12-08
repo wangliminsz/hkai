@@ -1,0 +1,464 @@
+{
+  "product": "trst",
+  "name": "保诚信守明天多元货币计划 (TRST)",
+  "meta": {
+    "title": "{copy.plan_short}",
+    "width": 1080,
+    "height": 1440,
+    "footer": "仅供说明参考 · 一切以保单条款为准",
+    "theme": "pru-red",
+    "cover_layout": "pru",
+    "brand": "PRUDENTIAL 保誠保險",
+    "company": "PRU"
+  },
+  "cover": {
+    "image": "",
+    "overridable": [
+      "image"
+    ]
+  },
+  "copy": {
+    "label": "储蓄保险",
+    "plan_short": "信守明天",
+    "variant": "多元货币储蓄计划",
+    "plan_default": "保诚信守明天多元货币计划 (TRST)",
+    "english_name": "TRST Multi-Currency Savings Plan",
+    "audience": "中产家庭 · 储蓄与传承",
+    "audience_long": "中产家庭、白领与高净值人群——以短期缴费建立多元货币储蓄与长期增值",
+    "hook": "多元货币 · 稳健增值",
+    "tagline": "储蓄保险 · 多元货币",
+    "product_positioning": "储蓄与财富传承",
+    "positioning_points": [
+      "多元货币选择，配合跨境生活与资产配置需要",
+      "保证现金价值 + 归原红利 + 终期红利，长期滚存增值",
+      "一张保单，兼顾子女教育、退休储备与财富传承"
+    ]
+  },
+  "cards": [
+    {
+      "role": "hero",
+      "kicker": "封面 · Cover",
+      "overridable": [
+        "title",
+        "subtitle",
+        "salutation",
+        "hero_image"
+      ],
+      "bound_data": {
+        "brand_en": "PRUDENTIAL",
+        "brand_zh": "保誠保險",
+        "badge": "多元貨幣",
+        "eyebrow": "儲蓄 · 多元貨幣計劃",
+        "title_lines": [
+          "信守明天",
+          "多元貨幣計劃"
+        ],
+        "ribbon": "穩健累積 · 世代傳承",
+        "eyebrow2": "{copy.tagline}",
+        "title": "保诚-信守明天",
+        "title_zh_short": "信守明天",
+        "english_name": "{copy.english_name}",
+        "hook": "{copy.hook}",
+        "salutation": "{info.salutation}",
+        "audience": "{copy.audience}",
+        "age": "{info.age}",
+        "product_label": "{copy.label}",
+        "variant": "{copy.variant}",
+        "stats": [
+          {
+            "label": "年缴保费",
+            "value": "{info.annual_premium_fmt}",
+            "unit": "{info.currency}/年"
+          },
+          {
+            "label": "缴费年期",
+            "value": "{info.premium_term}",
+            "unit": "年"
+          },
+          {
+            "label": "保费总额",
+            "value": "{info.premium_total_fmt}",
+            "unit": "{info.currency}"
+          }
+        ]
+      },
+      "title": "保诚信守明天多元货币计划"
+    },
+    {
+      "role": "summary",
+      "kicker": "摘要 · Summary",
+      "overridable": [
+        "subtitle"
+      ],
+      "bound_data": {
+        "eyebrow": "保障摘要",
+        "title": "一份保单 · 看懂核心",
+        "subtitle": "受保人 {info.name} · {copy.plan_short}",
+        "items": [
+          [
+            "受保人",
+            "{info.name}"
+          ],
+          [
+            "性别 / 年龄",
+            "{info.gender} / {info.age} 岁"
+          ],
+          [
+            "保单货币",
+            "{info.currency}"
+          ],
+          [
+            "年保费",
+            "{info.annual_premium_fmt} {info.currency}/年"
+          ],
+          [
+            "缴费年期",
+            "{info.premium_term} 年"
+          ],
+          [
+            "保费总额",
+            "{info.premium_total_fmt} {info.currency}"
+          ],
+          [
+            "保障年期",
+            "{info.policy_term_display}"
+          ],
+          [
+            "适用人群",
+            "{copy.audience}"
+          ]
+        ]
+      }
+    },
+    {
+      "role": "numbers",
+      "kicker": "数据 · Key Numbers",
+      "overridable": [
+        "subtitle"
+      ],
+      "bound_data": {
+        "eyebrow": "4 个数字 · 读懂保单",
+        "title": "一眼读懂的关键",
+        "subtitle": "{info.age}岁 · {info.gender}",
+        "stats": [
+          {
+            "label": "年缴保费",
+            "value": "{info.annual_premium_fmt}",
+            "unit": "{info.currency}/年"
+          },
+          {
+            "label": "缴费年期",
+            "value": "{info.premium_term}",
+            "unit": "年"
+          },
+          {
+            "label": "保费总额",
+            "value": "{info.premium_total_fmt}",
+            "unit": "{info.currency}"
+          },
+          {
+            "label": "保障年期",
+            "value": "{info.policy_term_display}",
+            "unit": ""
+          }
+        ]
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "coverage",
+      "kicker": "保障 · Coverage",
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "保障重点",
+        "title": "保什么",
+        "subtitle": "储蓄 + 归原红利 + 终期红利",
+        "headline": "{info.annual_premium_fmt}",
+        "headline_currency": "{info.currency}",
+        "headline_label": "每年投入保费",
+        "items": [
+          {
+            "k": "保证现金价值",
+            "v": "逐年递增",
+            "note": "无论经济环境如何均提供"
+          },
+          {
+            "k": "归原红利",
+            "v": "非保证",
+            "note": "每年公布并滚存"
+          },
+          {
+            "k": "终期红利",
+            "v": "非保证",
+            "note": "长期持有价值显著"
+          },
+          {
+            "k": "保障年期",
+            "v": "{info.policy_term_display}",
+            "note": "终身保障"
+          },
+          {
+            "k": "多元货币",
+            "v": "多种货币选择",
+            "note": "配合跨境生活与资产配置"
+          },
+          {
+            "k": "财富传承",
+            "v": "指定受益人",
+            "note": "保单价值定向传承"
+          }
+        ]
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "chart",
+      "kicker": "图表 · Cash Value",
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "bar_chart",
+        "data_keys": [
+          "bars"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "时间 × 价值",
+        "title": "5 个节点 · 看懂增长",
+        "subtitle": "现金价值随保单年度稳步增长"
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "irr",
+      "kicker": "收益率 · IRR",
+      "overridable": [
+        "subtitle",
+        "narrative"
+      ],
+      "generated": {
+        "kind": "irr_pills",
+        "data_keys": [
+          "pills"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "长期收益率",
+        "title": "时间替你 · 累积复利",
+        "subtitle": "保单长线持有，复利效应显著",
+        "narrative": "子女成长、自身养老、家族传承——长期持有让时间成为您最忠实的伙伴，红利滚存带来可观的现金价值。"
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "reasons",
+      "kicker": "价值 · Reasons",
+      "overridable": [
+        "subtitle",
+        "reasons"
+      ],
+      "bound_data": {
+        "eyebrow": "为什么选这份保单",
+        "title": "4 个理由 · 说清价值",
+        "subtitle": "不是「保单有什么」，是「为什么选它」",
+        "reasons": [
+          {
+            "tag": "01",
+            "title": "短期缴费 · 终身复利",
+            "body": "{info.premium_term} 年缴清，长期现金价值复利滚存"
+          },
+          {
+            "tag": "02",
+            "title": "储蓄增值 · 三轨并行",
+            "body": "保证现金价值 + 归原红利 + 终期红利"
+          },
+          {
+            "tag": "03",
+            "title": "多元货币 · 跨境配置",
+            "body": "多种保单货币选择，配合跨境生活与资产配置"
+          },
+          {
+            "tag": "04",
+            "title": "长线持有 · 价值显著",
+            "body": "时间越久，红利累积越可观"
+          }
+        ]
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "letter",
+      "kicker": "信笺 · Letter",
+      "llm": {
+        "slot": "llm_letter"
+      },
+      "overridable": [
+        "body"
+      ],
+      "bound_data": {
+        "eyebrow": "致受保人",
+        "title": "致受保人的一封信",
+        "subtitle": "写给 {info.name} 的一段话",
+        "pullquote": "一份保障，是一句无需开口的承诺。",
+        "salutation": "{info.salutation}"
+      }
+    },
+    {
+      "role": "essay",
+      "kicker": "随笔 · Essay",
+      "llm": {
+        "slot": "llm_essay"
+      },
+      "overridable": [
+        "body"
+      ],
+      "bound_data": {
+        "eyebrow": "保障与人生阶段",
+        "title": "子女成长、自身养老、家族传承",
+        "subtitle": "储蓄保险 / 多元货币 / 复利积累",
+        "pullquote": "把不确定性留在门外，把确定性交给保单。"
+      }
+    },
+    {
+      "role": "company",
+      "kicker": "公司 · Company",
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "承保公司",
+        "title": "保诚保险 · 实力背书",
+        "subtitle": "Prudential plc · 国际保险集团",
+        "items": [
+          {
+            "tag": "01",
+            "title": "创立于 1848 年",
+            "body": "逾百年保险与资产管理经验，业务遍及亚洲与非洲"
+          },
+          {
+            "tag": "02",
+            "title": "香港扎根逾半世纪",
+            "body": "自 1964 年起服务香港市场，是本地主要寿险公司之一"
+          },
+          {
+            "tag": "03",
+            "title": "多地上市 · 财务稳健",
+            "body": "Prudential plc 于伦敦、香港、新加坡及纽约交易所上市"
+          },
+          {
+            "tag": "04",
+            "title": "多元货币平台",
+            "body": "提供多种保单货币，配合跨境生活与资产配置需要"
+          }
+        ]
+      },
+      "llm": {
+        "slot": "llm_letter"
+      }
+    },
+    {
+      "role": "cashvalue_table",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "数据 · Cash Value",
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "cashvalue_table",
+        "data_keys": [
+          "columns",
+          "rows",
+          "note"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "现金价值演示",
+        "title": "现金价值（现时假设）",
+        "subtitle": "单位：{info.currency}"
+      }
+    },
+    {
+      "role": "scenario_table",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "情景 · Scenario",
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "scenario_table",
+        "data_keys": [
+          "columns",
+          "rows",
+          "note"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "不同投资回报情景",
+        "title": "投资回报情景对比（现金价值）",
+        "subtitle": "现金价值总额 · 单位：{info.currency}",
+        "note": "悲观/乐观情景基于现时假设投资回报，不代表实际回报上下限"
+      }
+    },
+    {
+      "role": "features",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "特点 · Features",
+      "bound_data": {
+        "eyebrow": "产品特点",
+        "title": "为什么选它",
+        "subtitle": "保诚信守明天多元货币计划 (TRST)",
+        "items": [
+          "多元货币储蓄计划，缴费年期短、终身保障",
+          "保证现金价值，经济环境如何均提供",
+          "非保证归原红利，每年公布并滚存增值",
+          "非保证终期红利，长期持有价值显著",
+          "现金价值 = 保证现金价值 + 归原红利 + 终期红利"
+        ]
+      }
+    },
+    {
+      "role": "risks",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "提示 · Notice",
+      "bound_data": {
+        "eyebrow": "重要提示",
+        "title": "投保前必读",
+        "subtitle": "请务必理解以下风险",
+        "items": [
+          "归原红利及终期红利为非保证，某些情况下可能为零",
+          "本产品为长线持有而设，提早退保可能蒙受重大损失",
+          "保单日期起一年内自杀，责任只限于退还已缴保费",
+          "保费征费由保监局收取，征费率与上限可能逐年变动",
+          "一切以保单条款为准"
+        ]
+      }
+    }
+  ]
+}

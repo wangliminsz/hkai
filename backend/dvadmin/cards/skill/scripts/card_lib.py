@@ -249,6 +249,8 @@ def normalize_period(label: str) -> str:
     保留岁/年原始语义（100 岁是年龄，不是 100 年）。
     """
     s = (label or "").strip().replace("歲", "岁")
+    # PRU 用 "@ANB 56歲" 表示年龄节点，展示时去掉 @ANB 前缀 → "56岁"
+    s = re.sub(r"^@ANB\s*", "", s, flags=re.IGNORECASE)
     s_no_space = s.replace(" ", "").replace("　", "")
     if s_no_space.endswith("岁") or s_no_space.endswith("年"):
         return s_no_space
@@ -321,8 +323,12 @@ def bar_chart_data(cash_rows: list[dict]) -> list[dict]:
         n = num(r.get("total"))
         if n > 0:
             keys.append((str(r.get("year", "")), n))
+    # 有些产品（如 PRU）的现金价值表同时含「保单年度」和「@ANB 岁数」行，
+    # 两类标签交错会导致挑出的 5 个节点金额忽高忽低（图上出现下跌假象）。
+    # 按金额升序重排，保证「增长图」单调递增；对本来单调的产品是无操作。
+    chosen = sorted(pick_chart_nodes(keys), key=lambda kv: kv[1])
     out = []
-    for label, amount in pick_chart_nodes(keys):
+    for label, amount in chosen:
         out.append({"label": normalize_period(label), "amount": amount, "compact": compact(amount)})
     return out
 

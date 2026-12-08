@@ -10,6 +10,7 @@ from dvadmin.cards import paths
 SEED = [
     ("YF", "YF Life 万通保险", 1),
     ("AIA", "AIA HK 友邦保险", 2),
+    ("PRU", "Prudential 保诚保险", 3),
 ]
 
 
@@ -17,6 +18,8 @@ def _infer(brand: str) -> str:
     b = (brand or "").upper()
     if "AIA" in b or "友邦" in (brand or ""):
         return "AIA"
+    if "PRUDENTIAL" in b or "保誠" in (brand or "") or "保诚" in (brand or ""):
+        return "PRU"
     if "YF" in b or "萬通" in (brand or "") or "万通" in (brand or ""):
         return "YF"
     return ""
