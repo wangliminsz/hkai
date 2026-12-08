@@ -23,6 +23,29 @@ logger = logging.getLogger(__name__)
 
 REQUIRED_INFO = ["sum_insured", "annual_premium", "premium_term", "plan_name"]
 
+# 公司 → 品牌视觉预设。AI 草稿会沿用参考产品的 theme/cover_layout，
+# 因此生成后按公司覆盖，避免“PRU 产品却是 YF/AIA 封面”的情况。
+_COMPANY_PRESETS = {
+    "PRU": {
+        "brand": "PRUDENTIAL 保誠保險",
+        "theme": "pru-red",
+        "cover_layout": "pru",
+        "keywords": ["保誠", "保诚", "PRUDENTIAL", "信守明天", "TRST"],
+    },
+    "AIA": {
+        "brand": "AIA HK 友邦保险",
+        "theme": "aia-red",
+        "cover_layout": "",
+        "keywords": ["AIA", "友邦"],
+    },
+    "YF": {
+        "brand": "YF Life 万通保险",
+        "theme": "yf-cream",
+        "cover_layout": "",
+        "keywords": ["萬通", "万通", "YF LIFE"],
+    },
+}
+
 
 def _opt(name, default=None):
     from django.conf import settings
@@ -162,7 +185,7 @@ _PROMPT = """你是保险计划书卡片模板工程师。根据下面的【样�
   "product": "<新的 product id>",
   "parser": {{ ...完整的 parser.json，须符合 parser schema... }},
   "template": {{
-    "copy": {{ "plan_default": "...", "product_positioning": "...", "positioning_points": ["..."], "label": "...", "hook": "...", "tagline": "..." }},
+    "copy": {{ "plan_default": "...", "plan_short": "...", "english_name": "...", "variant": "...", "product_positioning": "...", "positioning_points": ["..."], "label": "...", "hook": "...", "tagline": "..." }},
     "meta": {{ "brand": "...", "footer": "..." }},
     "cover": {{ "image": "assets/..." }},
     "cards": [ {{ "role": "hero", "title": "...", "subtitle": "...", "bound_data": {{ "字段": "值或占位符" }} }} ]
@@ -172,6 +195,7 @@ _PROMPT = """你是保险计划书卡片模板工程师。根据下面的【样�
 要求：
 - parser 必须能把这个样例计划书解析出关键字段：{required}。重点填写 plan_row 正则、fields 标签、tables(years/scenario) 的列名。数字必须来自 PDF。
 - template 只需给出与参考模板不同的部分；cards 按 role 覆盖（不要改 role/layout/styles）。
+- copy 必须写出 plan_default / plan_short / english_name / variant / label / hook / tagline（不要让参考产品的旧文案残留）。
 - 文案用繁体中文（与样例一致），保留风险提示/非保证声明。
 - product id：{pid}。
 - **必须严格遵守下面两个 schema**（类型/枚举/必填/不允许额外字段）。特别是 parser 的
@@ -224,6 +248,32 @@ def _merge_template(base: dict, merges: dict, pid: str) -> dict:
     return tpl
 
 
+def _infer_company(text: str, fallback: str = "") -> str:
+    """从计划书/手册文本推断保险公司代号。"""
+    up = (text or "").upper()
+    for code, cfg in _COMPANY_PRESETS.items():
+        if any(k.upper() in up for k in cfg["keywords"]):
+            return code
+    return (fallback or "").upper()
+
+
+def _apply_company_design(template: dict, code: str) -> dict:
+    """按公司套用品牌视觉（brand/theme/cover_layout），保证草稿不沿用参考产品的样式。
+
+    公司 → 设计预设；未识别的公司只写回 company，不动 theme/cover_layout。
+    """
+    code = (code or "").upper().strip()
+    meta = template.setdefault("meta", {})
+    if code:
+        meta["company"] = code
+    preset = _COMPANY_PRESETS.get(code)
+    if preset:
+        meta["brand"] = preset["brand"]
+        meta["theme"] = preset["theme"]
+        meta["cover_layout"] = preset["cover_layout"]
+    return template
+
+
 def generate_draft(pid: str, base_pid: str, proposal_pdf: Path, brochure_pdf: Path | None = None,
                    company_code: str | None = None, tenant_id=None) -> dict:
     """生成并落盘草稿到 products/<pid>/ (含 _draft.json)。返回摘要。"""
@@ -238,6 +288,13 @@ def generate_draft(pid: str, base_pid: str, proposal_pdf: Path, brochure_pdf: Pa
 
     md = _proposal_markdown(proposal_pdf, tenant_id=tenant_id)
     brochure = _pdf_text(brochure_pdf) if brochure_pdf else ""
+
+    # 公司：优先用前端选择；未选/token 无法匹配时，从计划书/手册/参考产品品牌推断。
+    resolved_company = (company_code or "").upper().strip()
+    if resolved_company not in _COMPANY_PRESETS:
+        fallback = (base_tpl.get("meta") or {}).get("company", "")
+        probe = "\n".join([md.get("first", ""), brochure, (base_tpl.get("meta") or {}).get("brand", "")])
+        resolved_company = _infer_company(probe, fallback)
 
     prompt = _PROMPT.format(
         required=", ".join(REQUIRED_INFO), pid=pid,
@@ -256,6 +313,7 @@ def generate_draft(pid: str, base_pid: str, proposal_pdf: Path, brochure_pdf: Pa
             raise ValueError("AI 未返回 parser")
         jsonschema.validate(parser, _schema("parser.schema.json"))
         template = _merge_template(base_tpl, merges, pid)
+        _apply_company_design(template, resolved_company)
         jsonschema.validate(template, _schema("template.schema.json"))
         return parser, template, merges
 
