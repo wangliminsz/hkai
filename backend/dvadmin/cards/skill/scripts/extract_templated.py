@@ -180,6 +180,21 @@ def main() -> int:
     if "annual_premium" not in info and "annual_premium_plan" in info:
         info["annual_premium"] = info["annual_premium_plan"]
 
+    # 年龄基准 / IRR 现金流假设（产品级配置，缺省保持旧行为，不影响其它公司）
+    age_basis = str(parser_cfg.get("age_basis") or "").strip()
+    irr_mode = str(parser_cfg.get("irr_premium_mode") or "").strip()
+    if age_basis:
+        info["age_basis"] = age_basis
+    if irr_mode:
+        info["irr_premium_mode"] = irr_mode
+    # PRU 等写「翌年岁 ANB」：展示/IRR 用实际年龄 = ANB - 1（保留原值到 age_anb）
+    if age_basis.upper() == "ANB" and info.get("age"):
+        try:
+            info["age_anb"] = info["age"]
+            info["age"] = str(int(card_lib.num(info["age"])) - 1)
+        except (TypeError, ValueError):
+            pass
+
     # premium_total 语义：真正总保费 = 年保费 × 缴费年期。
     # 首页提取的「投保時保費及徵費總額」含征费，不适合当「总保费」展示，
     # 因此计算后覆盖；原值保留到 premium_total_with_levy 供需要时使用。

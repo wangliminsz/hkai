@@ -8,6 +8,16 @@
   "properties": {
     "product": { "type": "string", "description": "Product id, e.g. 'pwl'. Must match the folder name." },
     "name": { "type": "string", "description": "Human readable product name." },
+    "age_basis": {
+      "type": "string",
+      "enum": ["actual", "ANB"],
+      "description": "年龄基准：actual = 计划书年龄即实际年龄（默认）；ANB = 计划书写的是「翌年岁 / Age Next Birthday」，展示与 IRR 用实际年龄(ANB-1)。"
+    },
+    "irr_premium_mode": {
+      "type": "string",
+      "enum": ["annual", "lump_sum"],
+      "description": "IRR 现金流假设：annual = 每年缴费（默认）；lump_sum = 计划书按「投保时一笔过缴清全部年期保费」计算，IRR 用 t0 单笔投入总保费。"
+    },
     "signature": {
       "type": "object",
       "required": ["keywords"],

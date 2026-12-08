@@ -394,6 +394,13 @@ def _age_from_label(label: str) -> int | None:
     return int(m.group()) if m else None
 
 
+def _irr_single(lump: float, payout: float, n: int) -> float | None:
+    """单笔投入 IRR：t0 投入 lump，第 n 年末领取 payout。r = (payout/lump)^(1/n) - 1。"""
+    if lump <= 0 or payout <= 0 or n <= 0:
+        return None
+    return (payout / lump) ** (1.0 / n) - 1.0
+
+
 def irr_pills(
     info: dict,
     scen_rows: list[dict],
@@ -404,9 +411,11 @@ def irr_pills(
     ``scen_rows`` 现金价值情景行（命名列，含 worst_total/best_total），
     ``cash_rows`` 现时假设现金价值行（命名列，含 total）。
 
-    IRR 由现金流方程精确求解（calculate_irr），不使用硬编码值。
-    对每个「年龄标签」的行独立计算：期初每期缴 annual_premium 共
-    premium_term 期，第 N 年末领取现金价值总额（N = 年龄 - 投保年龄）。
+    IRR 由现金流方程精确求解（calculate_irr / _irr_single），不使用硬编码值。
+    产品级配置来自 parser.json（经 extract_templated 写入 info）：
+      - ``age_basis="ANB"``：表格标签是「翌年岁」，展示/IRR 用实际年龄(ANB-1)。
+      - ``irr_premium_mode="lump_sum"``：计划书按「投保时一笔过缴清全部保费」演示，
+        IRR 用 t0 单笔投入总保费（而非每年缴）。缺省 = annual（旧行为）。
     """
     worst = fmt_amount(num(scen_rows[-1].get("worst_total"))) if scen_rows else "—"
     best = fmt_amount(num(scen_rows[-1].get("best_total"))) if scen_rows else "—"
@@ -420,6 +429,9 @@ def irr_pills(
     term = int(num(info.get("premium_term")))
     age = int(num(info.get("age")))
     base_age = age if age > 0 else None
+    age_basis = str(info.get("age_basis") or "").strip().upper()
+    premium_mode = str(info.get("irr_premium_mode") or "").strip().lower()
+    lump = num(info.get("premium_total")) or (premium * term)
 
     pills: list[dict] = [
         {"label": "总保费", "value": total_premium, "unit": currency},
@@ -433,18 +445,23 @@ def irr_pills(
 
     # 各年龄节点 IRR（只对年龄标签行计算）
     irr_pill_labels: list[str] = []
-    if premium > 0 and term > 0 and base_age:
+    if base_age:
         for row in cash_rows:
             target_age = _age_from_label(row.get("year", ""))
             if target_age is None:
                 continue
+            if age_basis == "ANB":
+                target_age -= 1  # ANB（翌年岁）→ 实际年龄
             n = target_age - base_age  # 领取时保单年度
-            if n <= term:
-                continue  # 领取早于缴费结束 → 现金流定义不符，跳过（不估算）
             payout = num(row.get("total"))
-            if payout <= 0:
+            if payout <= 0 or n <= 0:
                 continue
-            r = calculate_irr(premium, term, payout, n)
+            if premium_mode == "lump_sum":
+                r = _irr_single(lump, payout, n)
+            else:
+                if premium <= 0 or term <= 0 or n <= term:
+                    continue  # 领取早于缴费结束 → 现金流定义不符，跳过（不估算）
+                r = calculate_irr(premium, term, payout, n)
             if r is None:
                 continue
             pill = {"label": f"{target_age} 岁 IRR", "value": f"{r * 100:.2f}", "unit": "%"}
