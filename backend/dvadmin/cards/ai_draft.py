@@ -44,6 +44,25 @@ def _pdf_text(path: Path, pages: int = 8, chars: int = 7000) -> str:
         return ""
 
 
+def _draft_model(cred) -> str:
+    """草稿生成用的模型。
+
+    deepseek-flash / *-reasoner 等“推理型”模型在「大段计划书 + 完整 schema」这种
+    长提示词下，reasoning 会非常慢（实测 >180s），导致 gunicorn worker 超时被
+    SIGKILL（前端只看到 500 internal error）。结构化 JSON 生成改用非推理模型
+    更快更稳；可用 settings/env ``CARDS_DRAFT_MODEL`` 覆盖。
+    """
+    override = str(_opt("CARDS_DRAFT_MODEL", "") or "").strip()
+    if override:
+        return override
+    raw = cred.model or _opt("DEEPSEEK_MODEL", "deepseek-flash") or "deepseek-flash"
+    low = raw.lower()
+    base = (cred.base_url or "").lower()
+    if ("deepseek" in base or low.startswith("deepseek")) and ("flash" in low or "reason" in low):
+        return "deepseek-chat"
+    return raw
+
+
 def _llm_json(prompt: str, max_tokens: int = 8000, tenant_id=None) -> dict:
     import litellm
 
@@ -52,39 +71,46 @@ def _llm_json(prompt: str, max_tokens: int = 8000, tenant_id=None) -> dict:
     cred = resolver.get_single(tenant_id, "deepseek", require=True, use_context=False)
     if cred is None:  # require=True 时理论上不会发生
         raise RuntimeError("未配置可用的 DeepSeek Key")
-    model = cred.model or _opt("DEEPSEEK_MODEL", "deepseek-flash") or "deepseek-flash"
-    if not model.startswith("openai/"):
-        model = "openai/" + model
+    raw_model = _draft_model(cred)
+    model = raw_model if raw_model.startswith("openai/") else "openai/" + raw_model
+    is_reasoning = ("flash" in raw_model.lower() or "reason" in raw_model.lower())
     base = cred.base_url
     api_key = cred.api_key
+    # 单次调用超时 < gunicorn --timeout(180)，避免慢调用把 worker 拖到被 SIGKILL；
+    # 超时直接抛出，由视图返回清晰的错误文案。
+    timeout = int(_opt("CARDS_LLM_TIMEOUT", 150))
 
     messages = [
         {"role": "system", "content": "你是保险计划书卡片模板工程师。只输出 JSON。"},
         {"role": "user", "content": prompt},
     ]
     base_kwargs = dict(model=model, api_key=api_key, base_url=base, messages=messages,
-                       temperature=0.2)
+                       temperature=0.2, timeout=timeout)
 
-    # deepseek-flash 等“推理型”模型会把 token 先花在 reasoning_content 上；
-    # 若 max_tokens 太小，content 会是空串且 finish_reason=length。此时不能拿
-    # reasoning_content（思维链）当答案去 json.loads，否则报
-    # “Expecting value: line 1 column 1 (char 0)”。改为逐级放大输出预算重试。
+    # 非推理模型输出上限约 8K，不放大；推理模型可能因 reasoning 用尽预算返回空
+    # content（finish_reason=length），逐级放大再试。
     budgets: list[int] = []
-    b = max(1, int(max_tokens))
-    for _ in range(3):
-        budgets.append(b)
-        if b >= 32000:
-            break
-        b = min(b * 2, 32000)
+    if is_reasoning:
+        b = max(1, int(max_tokens))
+        for _ in range(3):
+            budgets.append(b)
+            if b >= 32000:
+                break
+            b = min(b * 2, 32000)
+    else:
+        budgets = [min(max(1, int(max_tokens)), 8192)]
 
     last = None
     for budget in budgets:
         kwargs = dict(base_kwargs, max_tokens=budget,
                       response_format={"type": "json_object"})
         try:
-            try:
-                resp = litellm.completion(reasoning_effort="low", **kwargs)
-            except Exception:
+            if is_reasoning:
+                try:
+                    resp = litellm.completion(reasoning_effort="low", **kwargs)
+                except Exception:
+                    resp = litellm.completion(**kwargs)
+            else:
                 try:
                     resp = litellm.completion(**kwargs)
                 except Exception:
@@ -96,7 +122,7 @@ def _llm_json(prompt: str, max_tokens: int = 8000, tenant_id=None) -> dict:
             text = (msg.content or "").strip()
             if not text:
                 last = RuntimeError(
-                    f"模型未返回内容 (model={model}, finish_reason={finish or '-'}, "
+                    f"模型未返回内容 (model={raw_model}, finish_reason={finish or '-'}, "
                     f"max_tokens={budget})；输出可能被截断，已尝试更大预算"
                 )
                 continue
@@ -106,6 +132,8 @@ def _llm_json(prompt: str, max_tokens: int = 8000, tenant_id=None) -> dict:
             return json.loads(m.group(0) if m else text)
         except Exception as exc:  # noqa: BLE001
             last = exc
+            if "timeout" in type(exc).__name__.lower() or "timed out" in str(exc).lower():
+                raise
     raise last or RuntimeError("AI 生成失败")
 
 
