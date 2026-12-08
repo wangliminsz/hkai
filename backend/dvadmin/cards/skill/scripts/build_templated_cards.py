@@ -515,6 +515,7 @@ def main() -> int:
         "footer": template["meta"]["footer"],
         "brand": template.get("meta", {}).get("brand", "YF Life 万通保险"),
         "theme": theme,
+        "cover_layout": template.get("meta", {}).get("cover_layout") or "",
         "style": args.style,
     }
     if args.style == "classic":

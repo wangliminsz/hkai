@@ -82,6 +82,18 @@
 							<el-form-item label="页脚 footer">
 								<el-input v-model="selected.template.meta.footer" />
 							</el-form-item>
+							<el-form-item label="主题 theme">
+								<el-select v-model="selected.template.meta.theme" size="small" style="width:100%">
+									<el-option value="yf-cream" label="YF 奶油蓝" />
+									<el-option value="aia-red" label="AIA 红" />
+									<el-option value="pru-red" label="保诚 红" />
+								</el-select>
+							</el-form-item>
+							<el-form-item label="封面布局">
+								<el-select v-model="selected.template.meta.cover_layout" size="small" style="width:100%" clearable placeholder="默认（YF 楔形）">
+									<el-option value="pru" label="PRU 深绿品牌带封面" />
+								</el-select>
+							</el-form-item>
 						</el-form>
 					</el-collapse-item>
 

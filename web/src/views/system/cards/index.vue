@@ -38,9 +38,10 @@
 						<el-option v-for="p in filteredProductOptions" :key="p.id" :value="p.id"
 							:label="`${p.company ? p.company + ' · ' : ''}${p.name}${p.draft ? '（草稿）' : ''}（${p.id}）`" />
 					</el-select>
-					<el-select v-model="theme" size="small" class="theme-sel">
+					<el-select v-model="theme" size="small" class="theme-sel" clearable placeholder="默认（跟随模板）">
 						<el-option value="yf-cream" label="YF 奶油蓝" />
 						<el-option value="aia-red" label="AIA 红" />
+						<el-option value="pru-red" label="保诚 红" />
 					</el-select>
 					<el-button type="primary" :loading="submitting" @click="generate">生成图文卡</el-button>
 				</div>
@@ -215,7 +216,7 @@ const fileName = ref('');
 const detecting = ref(false);
 const detected = ref<any>(null);
 const edits = reactive<Record<string, string>>({});
-const theme = ref('yf-cream');
+const theme = ref('');
 const submitting = ref(false);
 const downloading = ref(false);
 const loading = ref(false);

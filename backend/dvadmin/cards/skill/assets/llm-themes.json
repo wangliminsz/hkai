@@ -34,5 +34,24 @@
     "accent-rgb": "210,13,68",
     "accent2-rgb": "165,10,54",
     "dark":       false
+  },
+  "pru-red": {
+    "label": "保诚 红",
+    "description": "Prudential 品牌红 (#ED1A2D) + 深绿封面带，白底内容，现代高对比。",
+    "paper":       "#FFFFFF",
+    "paper-2":     "#F4F4F5",
+    "ink":         "#14181C",
+    "ink-2":       "#1F2A24",
+    "muted":       "#6B6B6B",
+    "line":        "rgba(20,24,28,.12)",
+    "accent":      "#ED1A2D",
+    "accent-2":    "#B3121F",
+    "accent-soft": "#FDE8EA",
+    "ink-rgb":     "20,24,28",
+    "paper-rgb":   "255,255,255",
+    "accent-rgb":  "237,26,45",
+    "accent2-rgb": "179,18,31",
+    "cover-band":  "#0E3B2E",
+    "dark":        false
   }
 }

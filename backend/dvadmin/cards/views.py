@@ -166,7 +166,7 @@ def jobs(request):
         product=product,
         plan_name=str(request.data.get("plan_name") or ""),
         pdf_path=str(pdf_path), cover_path=cover_path,
-        theme=str(request.data.get("theme") or "yf-cream"),
+        theme=str(request.data.get("theme") or ""),
         overrides=overrides, status="queued",
     )
     run_card_job.apply_async(args=[job.id], queue="cards")

@@ -46,7 +46,8 @@ def theme_css(theme: dict[str, Any]) -> str:
     lines = [":root {"]
     for key in ("paper", "paper-2", "ink", "ink-2", "muted", "line",
                 "accent", "accent-2", "accent-soft",
-                "ink-rgb", "paper-rgb", "accent-rgb", "accent2-rgb"):
+                "ink-rgb", "paper-rgb", "accent-rgb", "accent2-rgb",
+                "cover-band"):
         val = theme.get(key, "")
         if val:
             lines.append(f"  --{key}: {val};")
@@ -731,6 +732,66 @@ html, body { margin: 0; padding: 0; }
 }
 .note-body p { margin: 0 0 14px; }
 .note-body p:last-child { margin-bottom: 0; }
+
+/* ── PRU 封面 (meta.cover_layout = "pru") ──────────────────────────────
+   深绿品牌带 + 大标题 + 红色重点条 + 底部全幅实拍图；页脚品牌条隐藏，
+   页码移到图片右下角。内容全部来自 feed 数据，不写字。 */
+.poster.pru-cover { background: var(--paper); }
+.poster.pru-cover .brand-strip { display: none; }
+.poster.pru-cover .page-no {
+  top: auto; right: 64px; bottom: 26px; z-index: 6;
+  color: rgba(255,255,255,.92); font-size: 24px;
+}
+.pru-band {
+  position: absolute; left: 0; right: 0; top: 0; height: 900px;
+  background: var(--cover-band, #0E3B2E); z-index: 1;
+}
+.pru-band-inner {
+  position: absolute; left: 72px; right: 72px; top: 64px; z-index: 2;
+  color: #fff;
+}
+.pru-brand-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;
+}
+.pru-brand-en {
+  font-family: var(--serif-en); font-size: 46px; font-weight: 600;
+  letter-spacing: 0.16em; line-height: 1; color: #fff;
+}
+.pru-brand-zh {
+  font-family: var(--sans-zh); font-size: 22px; font-weight: 500;
+  letter-spacing: 0.30em; color: rgba(255,255,255,.78); margin-top: 14px;
+}
+.pru-badge {
+  font-family: var(--sans-zh); font-size: 20px; font-weight: 500;
+  letter-spacing: 0.06em; color: #fff;
+  border: 1px solid rgba(255,255,255,.55); border-radius: 6px;
+  padding: 10px 18px; white-space: nowrap;
+}
+.pru-eyebrow {
+  font-family: var(--sans-zh); font-size: 24px; font-weight: 500;
+  letter-spacing: 0.04em; color: rgba(255,255,255,.80); margin-top: 118px;
+}
+.pru-headline {
+  font-family: var(--serif-zh); font-size: 92px; font-weight: 800;
+  line-height: 1.12; letter-spacing: -0.01em; color: #fff; margin: 24px 0 0;
+}
+.pru-headline .line { display: block; }
+.pru-ribbon {
+  display: inline-block; margin-top: 40px; background: var(--accent);
+  color: #fff; font-family: var(--sans-zh); font-size: 30px; font-weight: 700;
+  letter-spacing: 0.02em; line-height: 1.3; padding: 18px 28px;
+  border-radius: 4px; max-width: 880px;
+}
+.pru-photo {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 580px;
+  background: var(--paper-2); z-index: 2;
+  background-size: cover; background-position: center 30%; background-repeat: no-repeat;
+}
+.pru-photo.placeholder {
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), var(--line) 50%, transparent calc(50% + 1px)),
+    var(--paper-2);
+}
 """
 
 
@@ -790,6 +851,8 @@ def _load_image_data_uri(path: str, *, max_bytes: int = 4_000_000) -> str:
 
 
 def render_hero(meta: dict, card: dict, index: int, total: int) -> str:
+    if (meta.get("cover_layout") == "pru"):
+        return render_hero_pru(meta, card, index, total)
     stats = card.get("stats", [])
     stats_html = "".join(
         f'<div class="stat"><div class="l">{esc(s.get("label",""))}</div>'
@@ -819,6 +882,69 @@ def render_hero(meta: dict, card: dict, index: int, total: int) -> str:
     <div class="hero-stats-wrap">
       <div class="hero-stats">{stats_html}</div>
     </div>
+    """
+
+
+def render_hero_pru(meta: dict, card: dict, index: int, total: int) -> str:
+    """PRU 风格封面：深绿品牌带 + 大标题 + 红色重点条 + 底部实拍图。
+
+    内容来源（均可选，缺省安全降级）：
+      card.brand_en / card.brand_zh  或 meta.brand（"PRUDENTIAL 保誠保險"）
+      card.badge                     右上角期数/优惠标签
+      card.eyebrow                   小标（如「誠保一生」危疾保）
+      card.title_lines (list|str)    大标题，按行拆；否则用 title / title_zh_short（\\n 或 | 分隔）
+      card.ribbon                    红色重点条文案
+      card.hero_image                底部实拍图
+    """
+    brand = str(meta.get("brand") or "PRUDENTIAL 保誠保險")
+    brand_en = str(card.get("brand_en") or "")
+    brand_zh = str(card.get("brand_zh") or "")
+    if not brand_en:
+        parts = brand.split()
+        brand_en = parts[0] if parts else "PRUDENTIAL"
+        if not brand_zh and len(parts) > 1:
+            brand_zh = " ".join(parts[1:])
+    if not brand_zh:
+        brand_zh = "保誠保險"
+
+    badge = str(card.get("badge") or card.get("cover_badge") or "")
+    eyebrow = str(card.get("eyebrow") or "")
+
+    raw_lines = card.get("title_lines")
+    if isinstance(raw_lines, list):
+        lines = [str(x) for x in raw_lines if str(x).strip()]
+    elif isinstance(raw_lines, str) and raw_lines.strip():
+        lines = [x for x in raw_lines.replace("|", "\n").split("\n") if x.strip()]
+    else:
+        raw = str(card.get("title_zh_short") or card.get("title") or "")
+        lines = [x for x in raw.replace("|", "\n").split("\n") if x.strip()] or [raw]
+    headline = "".join(f'<span class="line">{esc(x)}</span>' for x in lines)
+
+    ribbon = str(card.get("ribbon") or "")
+    ribbon_html = f'<div class="pru-ribbon">{esc(ribbon)}</div>' if ribbon else ""
+    badge_html = f'<div class="pru-badge">{esc(badge)}</div>' if badge else ""
+
+    img_uri = _load_image_data_uri(card.get("hero_image", ""))
+    if img_uri:
+        photo_html = f'<div class="pru-photo" style="background-image:url(\'{img_uri}\');"></div>'
+    else:
+        photo_html = '<div class="pru-photo placeholder"></div>'
+
+    return f"""
+    <div class="pru-band"></div>
+    <div class="pru-band-inner">
+      <div class="pru-brand-row">
+        <div>
+          <div class="pru-brand-en">{esc(brand_en)}</div>
+          <div class="pru-brand-zh">{esc(brand_zh)}</div>
+        </div>
+        {badge_html}
+      </div>
+      <div class="pru-eyebrow">{esc(eyebrow)}</div>
+      <div class="pru-headline">{headline}</div>
+      {ribbon_html}
+    </div>
+    {photo_html}
     """
 
 
@@ -1172,6 +1298,8 @@ def build_card_html(meta: dict, card: dict, index: int, total: int, theme: dict)
         poster_class += " dark"  # 多次赔付用品牌主色背景
     elif layout == "llm-note":
         poster_class += " llm-note-stage"  # 用户自定义纯文字卡: 品牌蓝全背景
+    if layout == "llm-hero" and meta.get("cover_layout") == "pru":
+        poster_class += " pru-cover"  # PRU 深绿封面布局
 
     return f"""<!doctype html>
 <html lang="zh-CN">
@@ -1239,11 +1367,13 @@ def _screenshot(page, out_path: Path, i: int) -> None:
         )
 
 
-def render_cards(cards_json: Path, out_dir: Path, theme_key: str = "yf-cream") -> None:
+def render_cards(cards_json: Path, out_dir: Path, theme_key: str = "") -> None:
     payload = json.loads(cards_json.read_text(encoding="utf-8"))
     meta = payload.get("meta", {})
     cards = payload.get("cards", [])
     themes = json.loads(DEFAULT_THEMES.read_text(encoding="utf-8"))
+    # CLI --theme 优先；否则跟随模板 meta.theme；最后回退 yf-cream。
+    theme_key = theme_key or meta.get("theme") or "yf-cream"
     theme = themes.get(theme_key) or themes[next(iter(themes))]
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1313,7 +1443,7 @@ def main():
     parser = argparse.ArgumentParser(description="llm 风格 cards.json → PNG")
     parser.add_argument("cards_json", type=str, help="cards.json 路径")
     parser.add_argument("--output-dir", type=str, required=True)
-    parser.add_argument("--theme", type=str, default="yf-cream")
+    parser.add_argument("--theme", type=str, default="")
     args = parser.parse_args()
 
     render_cards(Path(args.cards_json), Path(args.output_dir), theme_key=args.theme)

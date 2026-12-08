@@ -49,6 +49,10 @@
         },
         "theme": {
           "type": "string"
+        },
+        "cover_layout": {
+          "type": "string",
+          "description": "封面布局变体：pru = 保诚深绿品牌带 + 红色重点条封面；缺省 = 默认 YF 楔形封面。"
         }
       },
       "additionalProperties": false
