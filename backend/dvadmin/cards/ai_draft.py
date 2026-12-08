@@ -63,11 +63,24 @@ def _llm_json(prompt: str, max_tokens: int = 8000, tenant_id=None) -> dict:
         {"role": "user", "content": prompt},
     ]
     base_kwargs = dict(model=model, api_key=api_key, base_url=base, messages=messages,
-                       temperature=0.2, max_tokens=max_tokens)
+                       temperature=0.2)
+
+    # deepseek-flash 等“推理型”模型会把 token 先花在 reasoning_content 上；
+    # 若 max_tokens 太小，content 会是空串且 finish_reason=length。此时不能拿
+    # reasoning_content（思维链）当答案去 json.loads，否则报
+    # “Expecting value: line 1 column 1 (char 0)”。改为逐级放大输出预算重试。
+    budgets: list[int] = []
+    b = max(1, int(max_tokens))
+    for _ in range(3):
+        budgets.append(b)
+        if b >= 32000:
+            break
+        b = min(b * 2, 32000)
 
     last = None
-    for attempt in range(2):
-        kwargs = dict(base_kwargs, response_format={"type": "json_object"})
+    for budget in budgets:
+        kwargs = dict(base_kwargs, max_tokens=budget,
+                      response_format={"type": "json_object"})
         try:
             try:
                 resp = litellm.completion(reasoning_effort="low", **kwargs)
@@ -76,9 +89,17 @@ def _llm_json(prompt: str, max_tokens: int = 8000, tenant_id=None) -> dict:
                     resp = litellm.completion(**kwargs)
                 except Exception:
                     # some gateways reject response_format — retry plain
-                    resp = litellm.completion(**base_kwargs)
-            msg = resp.choices[0].message
-            text = (msg.content or "").strip() or (getattr(msg, "reasoning_content", "") or "").strip()
+                    resp = litellm.completion(**dict(base_kwargs, max_tokens=budget))
+            choice = resp.choices[0]
+            finish = getattr(choice, "finish_reason", "") or ""
+            msg = choice.message
+            text = (msg.content or "").strip()
+            if not text:
+                last = RuntimeError(
+                    f"模型未返回内容 (model={model}, finish_reason={finish or '-'}, "
+                    f"max_tokens={budget})；输出可能被截断，已尝试更大预算"
+                )
+                continue
             text = re.sub(r"^```[a-zA-Z]*\s*", "", text)
             text = re.sub(r"```$", "", text).strip()
             m = re.search(r"\{.*\}", text, re.S)
