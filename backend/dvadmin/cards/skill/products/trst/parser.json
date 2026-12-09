@@ -2,7 +2,6 @@
   "product": "trst",
   "name": "保诚信守明天多元货币计划 (TRST)",
   "age_basis": "ANB",
-  "irr_premium_mode": "lump_sum",
   "signature": { "keywords": ["信守明天", "TRST", "多元貨幣計劃"] },
   "variant": {
     "rules": [
