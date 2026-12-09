@@ -6,6 +6,10 @@
 .vscode/
 web/package-lock.json
 
+web/dist-1
+web_mobile/dist-ver1-ok
+
+
 .playwright-mcp/
 /backend/db.sqlite3-wal
 /backend/db.sqlite3-shm
