@@ -93,6 +93,10 @@
             "type": "string",
             "description": "Semantic role in a controlled vocabulary: hero|cover|summary|numbers|coverage|multi|chart|irr|reasons|letter|essay|company|features|risks|table|list|note|scenario|death|ci-list|image|fulltext"
           },
+          "name": {
+            "type": "string",
+            "description": "Editor-only page label used to distinguish duplicate pages with the same role. Not rendered on the card."
+          },
           "title": {
             "type": "string",
             "description": "Card title; supports {plan_name} / {copy.x} / {info.x} placeholders."

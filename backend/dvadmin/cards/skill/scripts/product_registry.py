@@ -107,7 +107,7 @@ def card_structures_for(product: str, style: str = "llm") -> list[dict]:
         is_text = role in ("letter", "essay") or "body" in overridable
         has_items = any(k in overridable for k in ("items", "reasons", "examples"))
         hint = _role_hint(role)
-        entry: dict[str, Any] = {"idx": i, "name": _role_name(role), "hint": hint, "is_text_card": is_text}
+        entry: dict[str, Any] = {"idx": i, "name": card.get("name") or _role_name(role), "hint": hint, "is_text_card": is_text}
         if has_items:
             entry["has_items"] = True
             entry["item_count"] = _item_count(card)

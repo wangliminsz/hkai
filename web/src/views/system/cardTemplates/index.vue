@@ -104,7 +104,10 @@
 					<el-collapse-item v-for="c in styleCards" :key="c.rawIdx" :name="'card' + c.rawIdx">
 						<template #title>
 							<div class="card-head">
-								<span class="card-title">{{ c.styleIdx + 1 }}. {{ roleName(c.card.role) }}</span>
+								<span class="card-title">
+									{{ c.styleIdx + 1 }}. {{ c.card.name || roleName(c.card.role) }}
+									<span v-if="c.card.name" class="card-role">（{{ roleName(c.card.role) }}）</span>
+								</span>
 								<span class="card-ops" @click.stop>
 									<el-button link size="small" :disabled="c.styleIdx === 0" @click.stop="moveCard(c, -1)">上移</el-button>
 									<el-button link size="small" :disabled="c.styleIdx === styleCards.length - 1" @click.stop="moveCard(c, 1)">下移</el-button>
@@ -114,6 +117,9 @@
 						</template>
 						<el-button size="small" type="primary" plain @click.stop="activate(c)">预览此卡</el-button>
 						<el-form label-width="120px" size="small" class="card-form">
+							<el-form-item label="页面名称 name">
+								<el-input v-model="c.card.name" :placeholder="roleName(c.card.role)" />
+							</el-form-item>
 							<el-form-item v-if="c.card.title !== undefined" label="标题 title">
 								<el-input v-model="c.card.title" />
 							</el-form-item>
@@ -201,6 +207,11 @@
 
 		<el-dialog v-model="addPageVisible" title="添加页面" width="520px" destroy-on-close>
 			<div class="add-hint">选择页面类型。新增页会插入到当前预览页之后，可用「上移 / 下移」调整顺序；保存模板后自动刷新预览。</div>
+			<el-form label-width="80px" class="add-form">
+				<el-form-item label="页面名称">
+					<el-input v-model="newPageName" placeholder="仅编辑器显示，用于区分同名页面，如「摘要（二）」" clearable />
+				</el-form-item>
+			</el-form>
 			<el-radio-group v-model="newPageRole" class="role-grid">
 				<el-radio v-for="r in pageRoles" :key="r.role" :value="r.role" border>{{ r.label }}</el-radio>
 			</el-radio-group>
@@ -282,6 +293,7 @@ const newVisible = ref(false);
 const creating = ref(false);
 const addPageVisible = ref(false);
 const newPageRole = ref('summary');
+const newPageName = ref('');
 let pendingFocusCard: any = null;
 const validating = ref(false);
 const publishing = ref(false);
@@ -553,16 +565,28 @@ const activate = (c: any) => {
 	refreshPreview();
 };
 
+const pageRoleLabel = (role: string) => PAGE_ROLES.find((r) => r.role === role)?.label || role;
+
 const openAddPage = () => {
 	if (!selected.value) return;
 	newPageRole.value = PAGE_ROLES[0].role;
+	newPageName.value = pageRoleLabel(PAGE_ROLES[0].role);
 	addPageVisible.value = true;
 };
+
+watch(newPageRole, (role, prev) => {
+	const label = pageRoleLabel(role);
+	if (!newPageName.value || newPageName.value === pageRoleLabel(prev)) {
+		newPageName.value = label;
+	}
+});
 
 const confirmAddPage = () => {
 	if (!selected.value) return;
 	const factory = CARD_SKELETONS[newPageRole.value];
 	const card = factory ? factory() : { role: newPageRole.value, styles: ['llm'], bound_data: {} };
+	const name = newPageName.value.trim();
+	if (name) card.name = name;
 	const tpl = selected.value.template;
 	tpl.cards = Array.isArray(tpl.cards) ? tpl.cards : [];
 	const vis = styleCards.value;
@@ -910,6 +934,7 @@ onUnmounted(() => {
 	.pages-title { font-size: 13px; color: var(--t-muted); }
 	.card-head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; padding-right: 8px; }
 	.card-title { color: var(--t-text); font-size: 13px; }
+	.card-role { color: var(--t-faint); font-size: 12px; }
 	.card-ops { display: inline-flex; align-items: center; gap: 2px; }
 	.card-ops .el-button { margin-left: 0; }
 	.card-form { margin-top: 10px; }
@@ -925,6 +950,7 @@ onUnmounted(() => {
 		background: rgba(64, 158, 255, 0.08); border: 1px solid rgba(64, 158, 255, 0.25);
 		border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
 	}
+	.add-form { margin-bottom: 8px; }
 	.role-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
 	.role-grid :deep(.el-radio) { margin-right: 0; width: 100%; }
 	.new-hint {
