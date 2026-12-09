@@ -325,6 +325,40 @@
       }
     },
     {
+      "role": "note",
+      "kicker": "Note",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle"
+      ],
+      "bound_data": {
+        "eyebrow": "my Memo",
+        "title": "my Memo 我的备注",
+        "subtitle": "第一段…第二段…第三段..."
+      }
+    },
+    {
+      "role": "essay",
+      "kicker": "随笔 · Essay",
+      "styles": [
+        "llm"
+      ],
+      "llm": {
+        "slot": "llm_essay"
+      },
+      "overridable": [
+        "body"
+      ],
+      "bound_data": {
+        "eyebrow": "保障与人生阶段",
+        "title": "子女成长、自身养老、家族传承",
+        "subtitle": "储蓄保险 / 多元货币 / 复利积累",
+        "pullquote": "把不确定性留在门外，把确定性交给保单。"
+      }
+    },
+    {
       "role": "company",
       "kicker": "公司 · Company",
       "overridable": [
