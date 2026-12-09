@@ -76,6 +76,32 @@
       "title": "AIA 环宇盈活储蓄保险"
     },
     {
+      "role": "points",
+      "kicker": "要点 · Points",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "保障要点",
+        "title": "核心要点",
+        "subtitle": "",
+        "items": [
+          {
+            "title": "要点一",
+            "body": "说明文字"
+          },
+          {
+            "title": "要点二",
+            "body": "说明文字"
+          }
+        ]
+      }
+    },
+    {
       "role": "summary",
       "kicker": "摘要 · Summary",
       "overridable": [
@@ -321,40 +347,6 @@
         "eyebrow": "保障与人生阶段",
         "title": "子女成长、自身养老、家族传承",
         "subtitle": "储蓄保险 / 长期投资 / 复利积累",
-        "pullquote": "把不确定性留在门外，把确定性交给保单。"
-      }
-    },
-    {
-      "role": "note",
-      "kicker": "Note",
-      "styles": [
-        "llm"
-      ],
-      "overridable": [
-        "subtitle"
-      ],
-      "bound_data": {
-        "eyebrow": "my Memo",
-        "title": "my Memo 我的备注",
-        "subtitle": "第一段…第二段…第三段..."
-      }
-    },
-    {
-      "role": "essay",
-      "kicker": "随笔 · Essay",
-      "styles": [
-        "llm"
-      ],
-      "llm": {
-        "slot": "llm_essay"
-      },
-      "overridable": [
-        "body"
-      ],
-      "bound_data": {
-        "eyebrow": "保障与人生阶段",
-        "title": "子女成长、自身养老、家族传承",
-        "subtitle": "储蓄保险 / 多元货币 / 复利积累",
         "pullquote": "把不确定性留在门外，把确定性交给保单。"
       }
     },
