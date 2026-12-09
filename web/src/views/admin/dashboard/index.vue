@@ -188,6 +188,7 @@ const cards = computed(() => [
 
 const quicks = computed(() => [
 	{ path: '/admin/channels', title: '渠道审核', desc: `${stat.value.tenant_pending ?? '-'} 待审核`, icon: 'ele-List' },
+	{ path: '/admin/channelAiKeys', title: '渠道 AI Key', desc: '查看 / 代配渠道 Key', icon: 'ele-Key' },
 	{ path: '/admin/kb', title: '知识库管理', desc: `${stat.value.kb_products ?? '-'} 个产品`, icon: 'ele-Reading' },
 	{ path: '/admin/portals', title: '保险公司系统', desc: `${stat.value.portals ?? '-'} 个启用`, icon: 'ele-Connection' },
 	{ path: '/admin/cards', title: '保险图文卡', desc: '上传计划书生成卡片', icon: 'ele-Picture' },

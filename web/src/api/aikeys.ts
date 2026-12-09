@@ -30,6 +30,10 @@ export function getAiOverview() {
 	return request({ url: `${base}/overview/`, method: 'get' });
 }
 
+export function getChannelAiKeys() {
+	return request({ url: `${base}/channels/`, method: 'get' });
+}
+
 export function getAiKeySettings() {
 	return request({ url: `${base}/settings/`, method: 'get' });
 }

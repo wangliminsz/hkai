@@ -8,5 +8,6 @@ urlpatterns = [
     path("keys/<int:pk>/test/", views.key_test, name="aikeys-key-test"),
     path("credits/", views.credits, name="aikeys-credits"),
     path("overview/", views.overview, name="aikeys-overview"),
+    path("channels/", views.channels, name="aikeys-channels"),
     path("settings/", views.settings_view, name="aikeys-settings"),
 ]

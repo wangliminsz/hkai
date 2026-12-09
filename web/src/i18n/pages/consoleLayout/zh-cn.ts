@@ -5,6 +5,7 @@ export default {
                 menu: {
                     dashboard: '概览',
                     channels: '渠道审核',
+                    channelAiKeys: '渠道 AI Key',
                     tenant: '渠道管理',
                     kb: '知识库管理',
                     portals: '保险公司系统',

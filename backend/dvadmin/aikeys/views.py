@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, time
 from decimal import Decimal
 
@@ -12,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
+from dvadmin.tenant.models import Tenant
 from dvadmin.utils.json_response import ErrorResponse, SuccessResponse
 
 from . import permissions as perms
@@ -20,7 +22,10 @@ from .models import (
     DEFAULT_BASE_URLS,
     MULTI_KEY_PROVIDERS,
     PROVIDER_CHOICES,
+    PROVIDER_DEEPSEEK,
+    PROVIDER_PAGEINDEX,
     PROVIDER_QVERIS,
+    PROVIDER_VLLM,
     AiKeySetting,
     ApiKey,
 )
@@ -387,3 +392,126 @@ def overview(request):
         item["total"] = float(round(item["total"], 4))
         data.append(item)
     return SuccessResponse(data=data)
+
+
+# ---------------------------------------------------------------------------
+# 超管视角：渠道 AI Key 总览（谁配了 / 谁没配 / 临时 Key 到期）
+# ---------------------------------------------------------------------------
+
+_CHANNEL_PROVIDERS = (PROVIDER_QVERIS, PROVIDER_DEEPSEEK, PROVIDER_VLLM, PROVIDER_PAGEINDEX)
+_EXPIRING_SOON_DAYS = 7
+
+
+def _days_until(dt, now) -> int | None:
+    """剩余天数（向上取整，已过期返回 -1）。"""
+    if not dt:
+        return None
+    seconds = (dt - now).total_seconds()
+    if seconds <= 0:
+        return -1
+    return max(1, math.ceil(seconds / 86400))
+
+
+def _is_temporary_key(obj: ApiKey) -> bool:
+    extra = obj.extra or {}
+    if isinstance(extra, dict) and (extra.get("temporary") or extra.get("is_temporary")):
+        return True
+    text = (obj.remark or "").strip().lower()
+    return "临时" in text or text.startswith("tmp") or "[tmp]" in text or "temporary" in text
+
+
+def _provider_summary(rows: list[ApiKey], now) -> dict:
+    active = [r for r in rows if r.is_active]
+    used = [r.last_used_at for r in rows if r.last_used_at]
+    expiries = [r.expires_at for r in active if r.expires_at]
+    nearest = min(expiries) if expiries else None
+    credit = None
+    if any(r.provider == PROVIDER_QVERIS for r in rows):
+        values = [float(r.remain_credit) for r in active if r.remain_credit is not None]
+        credit = round(sum(values), 4) if values else None
+    days = _days_until(nearest, now)
+    return {
+        "count": len(rows),
+        "active_count": len(active),
+        "has_key": bool(rows),
+        "configured": bool(active),
+        "temporary_count": sum(1 for r in rows if _is_temporary_key(r)),
+        "remain_credit": credit,
+        "last_used_at": _fmt(max(used)) if used else None,
+        "nearest_expiry": _fmt(nearest),
+        "nearest_expiry_days": days,
+        "expiring_soon": bool(days is not None and 0 <= days <= _EXPIRING_SOON_DAYS),
+    }
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def channels(request):
+    """所有渠道的 AI Key 配置总览（仅超级管理员）。
+
+    返回每个渠道在 QVeris / DeepSeek / 视觉 / RAG 四个 provider 上的
+    Key 数量、启用数、临时 Key、最近使用与到期情况；包含零 Key 的渠道。
+    """
+    if not perms.is_superuser(request.user):
+        return ErrorResponse(msg=_("无权限"), code=403)
+
+    now = timezone.now()
+    tenants = list(Tenant.objects.all().order_by("name", "id"))
+    keys = list(ApiKey.objects.select_related("tenant").filter(tenant__isnull=False))
+
+    by_tenant: dict[int, dict[str, list[ApiKey]]] = {}
+    for obj in keys:
+        by_tenant.setdefault(obj.tenant_id, {}).setdefault(obj.provider, []).append(obj)
+
+    items = []
+    for tenant in tenants:
+        grouped = by_tenant.get(tenant.id, {})
+        providers = {
+            provider: _provider_summary(grouped.get(provider, []), now)
+            for provider in _CHANNEL_PROVIDERS
+        }
+        configured = sum(1 for p in _CHANNEL_PROVIDERS if providers[p]["configured"])
+        missing = [p for p in _CHANNEL_PROVIDERS if not providers[p]["configured"]]
+        all_rows = [r for p in _CHANNEL_PROVIDERS for r in grouped.get(p, [])]
+        active_rows = [r for r in all_rows if r.is_active]
+        used = [r.last_used_at for r in all_rows if r.last_used_at]
+        active_expiries = [r.expires_at for r in active_rows if r.expires_at]
+        nearest = min(active_expiries) if active_expiries else None
+        days = _days_until(nearest, now)
+        items.append({
+            "tenant_id": tenant.id,
+            "tenant_name": tenant.name,
+            "tenant_code": tenant.tenant_code,
+            "tenant_active": tenant.is_active,
+            "providers": providers,
+            "configured_count": configured,
+            "missing_providers": missing,
+            "all_configured": configured == len(_CHANNEL_PROVIDERS),
+            "has_any_active": bool(active_rows),
+            "temporary_count": sum(providers[p]["temporary_count"] for p in _CHANNEL_PROVIDERS),
+            "last_used_at": _fmt(max(used)) if used else None,
+            "nearest_expiry": _fmt(nearest),
+            "nearest_expiry_days": days,
+            "expiring_soon": bool(days is not None and 0 <= days <= _EXPIRING_SOON_DAYS),
+        })
+
+    # 缺配置的渠道排前面，方便超管优先处理；其余按名称排序。
+    items.sort(key=lambda x: (x["all_configured"], x["tenant_name"] or ""))
+
+    summary = {
+        "total": len(items),
+        "complete": sum(1 for x in items if x["all_configured"]),
+        "missing_any": sum(1 for x in items if not x["all_configured"]),
+        "empty": sum(1 for x in items if x["configured_count"] == 0),
+        "temporary": sum(x["temporary_count"] for x in items),
+        "expiring_soon": sum(1 for x in items if x["expiring_soon"]),
+    }
+    return SuccessResponse(data={
+        "fallback_to_global": resolver.fallback_enabled(),
+        "expiring_soon_days": _EXPIRING_SOON_DAYS,
+        "providers": [
+            {"key": p, "label": _PROVIDER_LABELS.get(p, p)} for p in _CHANNEL_PROVIDERS
+        ],
+        "summary": summary,
+        "items": items,
+    })

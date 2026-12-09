@@ -153,6 +153,15 @@ export const staticRoutes: Array<RouteRecordRaw> = [
 				},
 			},
 			{
+				path: '/admin/channelAiKeys',
+				name: 'adminChannelAiKeys',
+				component: () => import('/@/views/admin/channelAiKeys/index.vue'),
+				meta: {
+					proNotify: 'proNotify',
+					roles: ['admin'],
+				},
+			},
+			{
 				path: '/admin/kb',
 				name: 'adminKb',
 				component: () => import('/@/views/admin/kb/index.vue'),

@@ -5,6 +5,7 @@ export default {
                 menu: {
                     dashboard: 'Overview',
                     channels: 'Channel Review',
+                    channelAiKeys: 'Channel AI Key',
                     tenant: 'Channels',
                     kb: 'Knowledge Base',
                     portals: 'Insurer Systems',

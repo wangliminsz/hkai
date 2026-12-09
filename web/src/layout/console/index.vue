@@ -87,6 +87,7 @@ const menus = computed(() => [
 	{ path: '/admin/dashboard', title: t('message.pages.consoleLayout.menu.dashboard'), icon: 'ele-DataBoard' },
 	{ path: '/admin/tenant', title: t('message.pages.consoleLayout.menu.tenant'), icon: 'ele-OfficeBuilding' },
 	{ path: '/admin/channels', title: t('message.pages.consoleLayout.menu.channels'), icon: 'ele-List' },
+	{ path: '/admin/channelAiKeys', title: t('message.pages.consoleLayout.menu.channelAiKeys'), icon: 'ele-Key' },
 	{ path: '/admin/kb', title: t('message.pages.consoleLayout.menu.kb'), icon: 'ele-Reading' },
 	{ path: '/admin/portals', title: t('message.pages.consoleLayout.menu.portals'), icon: 'ele-Connection' },
 	{ path: '/admin/cards', title: t('message.pages.consoleLayout.menu.cards'), icon: 'ele-Picture' },

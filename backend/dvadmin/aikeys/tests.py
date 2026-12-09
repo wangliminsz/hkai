@@ -13,7 +13,14 @@ from dvadmin.tenant.models import Tenant
 
 from . import resolver, services
 from .context import reset_current_tenant_id, set_current_tenant_id
-from .models import PROVIDER_DEEPSEEK, PROVIDER_QVERIS, AiKeySetting, ApiKey
+from .models import (
+    PROVIDER_DEEPSEEK,
+    PROVIDER_PAGEINDEX,
+    PROVIDER_QVERIS,
+    PROVIDER_VLLM,
+    AiKeySetting,
+    ApiKey,
+)
 
 
 def _make_key(tenant, name, secret, *, provider=PROVIDER_QVERIS, last_used_at=None, active=True):
@@ -326,3 +333,74 @@ class SettingsApiTests(TestCase):
         self.assertEqual(res.data["code"], 2000)
         self.assertFalse(res.data["data"]["fallback_to_global"])
         self.assertFalse(AiKeySetting.load().fallback_to_global)
+
+
+class ChannelOverviewApiTests(TestCase):
+    def setUp(self):
+        self.t_complete = Tenant.objects.create(name="Channel Complete", tenant_code="CMP")
+        self.t_empty = Tenant.objects.create(name="Channel Empty", tenant_code="EMP")
+        self.t_partial = Tenant.objects.create(name="Channel Partial", tenant_code="PAR")
+        self.t_inactive = Tenant.objects.create(name="Channel Off", tenant_code="OFF", is_active=False)
+
+        for provider in (PROVIDER_QVERIS, PROVIDER_DEEPSEEK, PROVIDER_VLLM, PROVIDER_PAGEINDEX):
+            _make_key(self.t_complete, f"tmp-{provider}", f"sk-cmp-{provider}-secret",
+                      provider=provider)
+
+        qveris = _make_key(self.t_partial, "tmp-qveris", "sk-par-qveris-secret")
+        qveris.remark = "超管代配临时 Key"
+        qveris.expires_at = timezone.now() + timedelta(days=3)
+        qveris.save(update_fields=["remark", "expires_at"])
+        _make_key(self.t_partial, "off-deepseek", "sk-par-ds-secret",
+                  provider=PROVIDER_DEEPSEEK, active=False)
+
+        self.admin = Users.objects.create_user(
+            username="ch_super", password="pass12345", name="Super", is_active=True,
+        )
+        self.admin.is_superuser = True
+        self.admin.is_staff = True
+        self.admin.save(update_fields=["is_superuser", "is_staff"])
+        self.manager = Users.objects.create_user(
+            username="ch_mgr", password="pass12345", name="Mgr", tenant=self.t_complete, is_active=True,
+        )
+
+    def _client(self, user):
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def test_only_superuser_can_read(self):
+        res = self._client(self.manager).get("/api/aikeys/channels/")
+        self.assertEqual(res.data["code"], 403)
+
+    def test_channel_overview_includes_empty_and_status(self):
+        res = self._client(self.admin).get("/api/aikeys/channels/")
+        self.assertEqual(res.data["code"], 2000)
+        data = res.data["data"]
+        self.assertIn("fallback_to_global", data)
+        self.assertEqual([p["key"] for p in data["providers"]],
+                         ["qveris", "deepseek", "vllm", "pageindex"])
+
+        rows = {row["tenant_id"]: row for row in data["items"]}
+        self.assertEqual(len(rows), 4)
+        self.assertIn(self.t_empty.id, rows)
+        self.assertEqual(rows[self.t_empty.id]["configured_count"], 0)
+        self.assertEqual(rows[self.t_empty.id]["missing_providers"],
+                         ["qveris", "deepseek", "vllm", "pageindex"])
+
+        complete = rows[self.t_complete.id]
+        self.assertTrue(complete["all_configured"])
+        self.assertEqual(complete["configured_count"], 4)
+        self.assertEqual(complete["missing_providers"], [])
+
+        partial = rows[self.t_partial.id]
+        self.assertFalse(partial["all_configured"])
+        self.assertFalse(partial["providers"]["deepseek"]["configured"])
+        self.assertTrue(partial["providers"]["qveris"]["configured"])
+        self.assertEqual(partial["temporary_count"], 1)
+        self.assertTrue(partial["expiring_soon"])
+        self.assertEqual(partial["nearest_expiry_days"], 3)
+
+        self.assertEqual(data["summary"]["total"], 4)
+        self.assertEqual(data["summary"]["complete"], 1)
+        self.assertEqual(data["summary"]["empty"], 2)  # Empty + inactive Off
+        self.assertNotIn("secret", str(res.data))
