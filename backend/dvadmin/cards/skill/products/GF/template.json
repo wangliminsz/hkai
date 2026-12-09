@@ -11,7 +11,7 @@
     "company": "AIA"
   },
   "cover": {
-    "image": "assets/ven13.jpg",
+    "image": "assets/aia-gf-hero-1.jpg",
     "overridable": [
       "image"
     ]
@@ -176,7 +176,7 @@
           {
             "k": "保证现金价值",
             "v": "逐年递增",
-            "note": "无论经济环境如何均提供"
+            "note": "无论经济环境如何，均有提供"
           },
           {
             "k": "复归红利",
