@@ -444,7 +444,7 @@ def irr_pills(
     pills.append({"label": "100 岁满期现金价值", "value": maturity_value, "unit": currency})
 
     # 各年龄节点 IRR（只对年龄标签行计算）
-    irr_pill_labels: list[str] = []
+    age_pills: list[dict] = []
     if base_age:
         for row in cash_rows:
             target_age = _age_from_label(row.get("year", ""))
@@ -464,12 +464,18 @@ def irr_pills(
                 r = calculate_irr(premium, term, payout, n)
             if r is None:
                 continue
-            pill = {"label": f"{target_age} 岁 IRR", "value": f"{r * 100:.2f}", "unit": "%"}
-            pills.append(pill)
-            irr_pill_labels.append(str(target_age))
+            age_pills.append(
+                {"label": f"{target_age} 岁 IRR", "value": f"{r * 100:.2f}", "unit": "%"}
+            )
+
+    # pill 行放不下太多列：最多保留 4 个年龄节点（最高龄作 hero + 3 个近龄节点），
+    # 超出时丢弃最早的年龄（例如 55 岁），避免卡片越过右边框。
+    if len(age_pills) > 4:
+        age_pills = age_pills[-4:]
+    pills.extend(age_pills)
 
     # 若没有任何年龄 IRR 可用，保留占位（避免空白）
-    if not irr_pill_labels:
+    if not age_pills:
         pills.append({"label": "长期复合收益率", "value": "—", "unit": "%"})
 
     return pills
