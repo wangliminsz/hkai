@@ -24,6 +24,10 @@
 		<div v-else-if="!selected" class="te-empty">请选择产品</div>
 		<div v-else class="te-body">
 			<aside class="te-left">
+				<div class="pages-bar">
+					<span class="pages-title">页面（{{ styleCards.length }}）</span>
+					<el-button size="small" type="primary" plain @click="openAddPage">+ 添加页面</el-button>
+				</div>
 				<el-collapse v-model="openPanels">
 					<el-collapse-item title="产品文案与 LLM 定位" name="copy">
 						<el-form label-width="120px" size="small">
@@ -99,7 +103,14 @@
 
 					<el-collapse-item v-for="c in styleCards" :key="c.rawIdx" :name="'card' + c.rawIdx">
 						<template #title>
-							<span class="card-title">{{ c.styleIdx + 1 }}. {{ roleName(c.card.role) }}</span>
+							<div class="card-head">
+								<span class="card-title">{{ c.styleIdx + 1 }}. {{ roleName(c.card.role) }}</span>
+								<span class="card-ops" @click.stop>
+									<el-button link size="small" :disabled="c.styleIdx === 0" @click.stop="moveCard(c, -1)">上移</el-button>
+									<el-button link size="small" :disabled="c.styleIdx === styleCards.length - 1" @click.stop="moveCard(c, 1)">下移</el-button>
+									<el-button link size="small" type="danger" @click.stop="removeCard(c)">删除</el-button>
+								</span>
+							</div>
 						</template>
 						<el-button size="small" type="primary" plain @click.stop="activate(c)">预览此卡</el-button>
 						<el-form label-width="120px" size="small" class="card-form">
@@ -188,6 +199,17 @@
 			<div class="cat-foot muted">共 {{ filteredEditProducts.length }} 个 · 点击一行载入编辑器</div>
 		</el-dialog>
 
+		<el-dialog v-model="addPageVisible" title="添加页面" width="520px" destroy-on-close>
+			<div class="add-hint">选择页面类型。新增页会插入到当前预览页之后，可用「上移 / 下移」调整顺序；保存模板后自动刷新预览。</div>
+			<el-radio-group v-model="newPageRole" class="role-grid">
+				<el-radio v-for="r in pageRoles" :key="r.role" :value="r.role" border>{{ r.label }}</el-radio>
+			</el-radio-group>
+			<template #footer>
+				<el-button @click="addPageVisible = false">取消</el-button>
+				<el-button type="primary" @click="confirmAddPage">添加</el-button>
+			</template>
+		</el-dialog>
+
 		<el-dialog v-model="newVisible" title="新建卡片模板（AI 生成草稿）" width="620px" :close-on-click-modal="false" destroy-on-close>
 			<div class="new-hint">
 				上传一份「样例计划书 PDF」（必填）与「产品手册」（建议），选择参考产品；AI 会生成 parser 草稿并合并到参考模板，
@@ -258,6 +280,9 @@ const savingCompany = ref(false);
 const newCompany = ref({ code: '', name: '', sort: 1 });
 const newVisible = ref(false);
 const creating = ref(false);
+const addPageVisible = ref(false);
+const newPageRole = ref('summary');
+let pendingFocusCard: any = null;
 const validating = ref(false);
 const publishing = ref(false);
 const newForm = ref<any>({ product_id: '', base_pid: '', company: '', proposal: null, brochure: null });
@@ -340,9 +365,135 @@ const styleCards = computed(() => {
 const ROLE_LABELS: Record<string, string> = {
 	hero: '封面', summary: '摘要', numbers: '数字', coverage: '保障重点', multi: '多次赔付',
 	points: '保障要点', chart: '现金价值图', irr: '收益率', reasons: '理由',
-	letter: '致受保人信', essay: '人生阶段', company: '公司实力',
+	letter: '致受保人信', essay: '人生阶段', company: '公司实力', note: '自定义备注',
 };
 const roleName = (r: string) => ROLE_LABELS[r] || r;
+
+const PAGE_ROLES = [
+	{ role: 'summary', label: '摘要' },
+	{ role: 'numbers', label: '数字' },
+	{ role: 'coverage', label: '保障重点' },
+	{ role: 'multi', label: '多次赔付' },
+	{ role: 'chart', label: '现金价值图' },
+	{ role: 'irr', label: '收益率' },
+	{ role: 'reasons', label: '理由' },
+	{ role: 'points', label: '保障要点' },
+	{ role: 'letter', label: '致受保人信' },
+	{ role: 'essay', label: '人生阶段' },
+	{ role: 'company', label: '公司实力' },
+	{ role: 'note', label: '自定义备注' },
+];
+const pageRoles = PAGE_ROLES;
+
+const CARD_SKELETONS: Record<string, () => any> = {
+	summary: () => ({
+		role: 'summary', kicker: '摘要 · Summary', styles: ['llm'], overridable: ['subtitle'],
+		bound_data: {
+			eyebrow: '保障摘要', title: '一份保单 · 看懂核心', subtitle: '受保人 {info.name} · {copy.plan_short}',
+			items: [
+				['受保人', '{info.name}'],
+				['保单货币', '{info.currency}'],
+				['年保费', '{info.annual_premium_fmt} {info.currency}/年'],
+				['保障年期', '{info.policy_term_display}'],
+			],
+		},
+	}),
+	numbers: () => ({
+		role: 'numbers', kicker: '数据 · Key Numbers', styles: ['llm'], overridable: ['subtitle'],
+		bound_data: {
+			eyebrow: '4 个数字 · 读懂保单', title: '一眼读懂的关键', subtitle: '{info.age}岁 · {info.gender}',
+			stats: [
+				{ label: '年缴保费', value: '{info.annual_premium_fmt}', unit: '{info.currency}/年' },
+				{ label: '缴费年期', value: '{info.premium_term}', unit: '年' },
+				{ label: '保费总额', value: '{info.premium_total_fmt}', unit: '{info.currency}' },
+				{ label: '保障年期', value: '{info.policy_term_display}', unit: '' },
+			],
+		},
+	}),
+	coverage: () => ({
+		role: 'coverage', kicker: '保障 · Coverage', styles: ['llm'], overridable: ['subtitle', 'items'],
+		bound_data: {
+			eyebrow: '保障重点', title: '保什么', subtitle: '保障与储蓄并存',
+			headline: '{info.annual_premium_fmt}', headline_currency: '{info.currency}', headline_label: '每年投入保费',
+			items: [
+				{ k: '保证现金价值', v: '逐年递增', note: '无论经济环境如何均提供' },
+				{ k: '红利', v: '非保证', note: '长期持有价值显著' },
+			],
+		},
+	}),
+	multi: () => ({
+		role: 'multi', kicker: '多次赔付 · Multi', styles: ['llm'], overridable: ['subtitle', 'examples'],
+		bound_data: {
+			eyebrow: '多次赔付', title: '多次保障 · 持续守护', subtitle: '',
+			examples: [
+				{ label: '首次赔付', amount: '100%', note: '', year: '第 1 次' },
+				{ label: '第二次赔付', amount: '100%', note: '', year: '第 2 次' },
+			],
+		},
+	}),
+	chart: () => ({
+		role: 'chart', kicker: '图表 · Cash Value', styles: ['llm'], overridable: ['subtitle'],
+		generated: { kind: 'bar_chart', data_keys: ['bars'] },
+		bound_data: { eyebrow: '时间 × 价值', title: '现金价值增长', subtitle: '现金价值随保单年度稳步增长' },
+	}),
+	irr: () => ({
+		role: 'irr', kicker: '收益率 · IRR', styles: ['llm'], overridable: ['subtitle', 'narrative'],
+		generated: { kind: 'irr_pills', data_keys: ['pills'] },
+		bound_data: {
+			eyebrow: '长期收益率', title: '时间替你 · 累积复利', subtitle: '保单长线持有，复利效应显著',
+			narrative: '长期持有让时间成为您最忠实的伙伴，红利滚存带来可观的现金价值。',
+		},
+	}),
+	reasons: () => ({
+		role: 'reasons', kicker: '价值 · Reasons', styles: ['llm'], overridable: ['subtitle', 'reasons'],
+		bound_data: {
+			eyebrow: '为什么选这份保单', title: '4 个理由 · 说清价值', subtitle: '不是「保单有什么」，是「为什么选它」',
+			reasons: [
+				{ tag: '01', title: '理由一', body: '说明文字' },
+				{ tag: '02', title: '理由二', body: '说明文字' },
+			],
+		},
+	}),
+	points: () => ({
+		role: 'points', kicker: '要点 · Points', styles: ['llm'], overridable: ['subtitle', 'items'],
+		bound_data: {
+			eyebrow: '保障要点', title: '核心要点', subtitle: '',
+			items: [
+				{ title: '要点一', body: '说明文字' },
+				{ title: '要点二', body: '说明文字' },
+			],
+		},
+	}),
+	letter: () => ({
+		role: 'letter', kicker: '信笺 · Letter', styles: ['llm'], llm: { slot: 'llm_letter' }, overridable: ['body'],
+		bound_data: {
+			eyebrow: '致受保人', title: '致受保人的一封信', subtitle: '写给 {info.name} 的一段话',
+			pullquote: '一份保障，是一句无需开口的承诺。', salutation: '{info.salutation}',
+		},
+	}),
+	essay: () => ({
+		role: 'essay', kicker: '随笔 · Essay', styles: ['llm'], llm: { slot: 'llm_essay' }, overridable: ['body'],
+		bound_data: {
+			eyebrow: '保障与人生阶段', title: '子女成长、自身养老、家族传承',
+			subtitle: '储蓄保险 / 多元货币 / 复利积累',
+			pullquote: '把不确定性留在门外，把确定性交给保单。',
+		},
+	}),
+	company: () => ({
+		role: 'company', kicker: '公司 · Company', styles: ['llm'], llm: { slot: 'llm_letter' }, overridable: ['subtitle', 'items'],
+		bound_data: {
+			eyebrow: '承保公司', title: '公司实力', subtitle: '',
+			items: [
+				{ tag: '01', title: '历史', body: '说明文字' },
+				{ tag: '02', title: '实力', body: '说明文字' },
+			],
+		},
+	}),
+	note: () => ({
+		role: 'note', kicker: '备注 · Note', styles: ['llm'], overridable: ['subtitle'],
+		bound_data: { eyebrow: '备注', title: '我的备注', subtitle: '第一段…\n\n第二段…' },
+	}),
+};
 
 const NON_TEXT_KEYS = ['items', 'stats', 'reasons', 'examples', 'stats_note', 'columns', 'rows', 'note', 'bars', 'pills', 'binds'];
 const strFields = (bd: any) => Object.entries(bd || {}).filter(([k, v]) => typeof v === 'string' && !NON_TEXT_KEYS.includes(k)).map(([k]) => k);
@@ -402,6 +553,64 @@ const activate = (c: any) => {
 	refreshPreview();
 };
 
+const openAddPage = () => {
+	if (!selected.value) return;
+	newPageRole.value = PAGE_ROLES[0].role;
+	addPageVisible.value = true;
+};
+
+const confirmAddPage = () => {
+	if (!selected.value) return;
+	const factory = CARD_SKELETONS[newPageRole.value];
+	const card = factory ? factory() : { role: newPageRole.value, styles: ['llm'], bound_data: {} };
+	const tpl = selected.value.template;
+	tpl.cards = Array.isArray(tpl.cards) ? tpl.cards : [];
+	const vis = styleCards.value;
+	let insertAt = tpl.cards.length;
+	if (vis.length) {
+		const cur = vis[Math.min(activeStyleIdx.value, vis.length - 1)];
+		insertAt = cur.rawIdx + 1;
+	}
+	tpl.cards.splice(insertAt, 0, card);
+	pendingFocusCard = card;
+	addPageVisible.value = false;
+	nextTick(() => {
+		const rawIdx = tpl.cards.indexOf(card);
+		const panel = 'card' + rawIdx;
+		if (!openPanels.value.includes(panel)) openPanels.value.push(panel);
+	});
+	ElMessage.success('已添加页面，保存模板后自动刷新预览');
+};
+
+const removeCard = async (c: any) => {
+	if (!selected.value) return;
+	try {
+		await ElMessageBox.confirm(`确认删除「${roleName(c.card.role)}」这一页？`, '删除页面', { type: 'warning' });
+	} catch {
+		return;
+	}
+	const cards = selected.value.template.cards || [];
+	const at = cards.indexOf(c.card);
+	if (at >= 0) cards.splice(at, 1);
+	const max = styleCards.value.length - 1;
+	if (activeStyleIdx.value > max) activeStyleIdx.value = Math.max(0, max);
+	ElMessage.success('已删除页面，保存模板后生效');
+};
+
+const moveCard = (c: any, dir: number) => {
+	const tpl = selected.value?.template;
+	if (!tpl) return;
+	const vis = styleCards.value;
+	const idx = vis.findIndex((x) => x.card === c.card);
+	const j = idx + dir;
+	if (idx < 0 || j < 0 || j >= vis.length) return;
+	const cards = tpl.cards;
+	const a = vis[idx].rawIdx;
+	const b = vis[j].rawIdx;
+	[cards[a], cards[b]] = [cards[b], cards[a]];
+	activeStyleIdx.value = j;
+};
+
 const schedulePreview = () => {
 	clearTimeout(previewTimer);
 	previewTimer = setTimeout(refreshPreview, 800);
@@ -449,7 +658,13 @@ const save = async () => {
 			selected.value.name = newName;
 			const p = products.value.find((x) => x.id === selected.value.id);
 			if (p) p.name = newName;
+			if (pendingFocusCard) {
+				const idx = styleCards.value.findIndex((x) => x.card === pendingFocusCard);
+				if (idx >= 0) activeStyleIdx.value = idx;
+				pendingFocusCard = null;
+			}
 			ElMessage.success('模板已保存');
+			await refreshPreview();
 		} else ElMessage.error(res.msg || '保存失败');
 	} catch (e: any) {
 		ElMessage.error(e?.message || '保存失败');
@@ -691,7 +906,12 @@ onUnmounted(() => {
 	.cover-preview img { width: 100%; height: 100%; object-fit: cover; }
 	.cover-ops { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 	.file { color: var(--t-muted); font-size: 12px; }
+	.pages-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 10px; }
+	.pages-title { font-size: 13px; color: var(--t-muted); }
+	.card-head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; padding-right: 8px; }
 	.card-title { color: var(--t-text); font-size: 13px; }
+	.card-ops { display: inline-flex; align-items: center; gap: 2px; }
+	.card-ops .el-button { margin-left: 0; }
 	.card-form { margin-top: 10px; }
 	.arr-row { display: flex; gap: 8px; width: 100%; margin-bottom: 6px; align-items: center; }
 	.json-area :deep(textarea) { font-family: ui-monospace, monospace; font-size: 12px; }
@@ -700,6 +920,13 @@ onUnmounted(() => {
 	.co-select { width: 190px; }
 	.rename-row { display: flex; gap: 8px; width: 100%; }
 	.add-company { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+	.add-hint {
+		font-size: 12.5px; line-height: 1.7; color: var(--t-muted);
+		background: rgba(64, 158, 255, 0.08); border: 1px solid rgba(64, 158, 255, 0.25);
+		border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+	}
+	.role-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+	.role-grid :deep(.el-radio) { margin-right: 0; width: 100%; }
 	.new-hint {
 		font-size: 12.5px; line-height: 1.7; color: var(--t-muted);
 		background: rgba(64, 158, 255, 0.08); border: 1px solid rgba(64, 158, 255, 0.25);
