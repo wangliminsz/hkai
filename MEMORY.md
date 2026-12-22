@@ -3114,4 +3114,7 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
 - 前端：4 个改动 SFC 通过 `@vue/compiler-sfc`；TS/route/i18n 通过 `ts.transpileModule`。
 - 未运行：完整 `vite build`（本地 node_modules 缺 vite）、`migrate` / `manage.py check`（本机无 Django/Postgres）。
 - 上线：`migrate` → `init_news_sources` → 重启 `hkins-web` + `hkins-worker@news` → 重建前端 → 安装新 cron。
+- **2026-12-23 修复**：AI 预览报 `Unterminated string starting at ...`（LLM 在 JSON 字符串里输出原始换行/输出被截断）。
+  `news._json_loads_lenient()` 会转义 JSON 字符串内的原始控制字符；AI 摘要 `max_tokens` 2000→3000；
+  摘要 LLM 仍失败时 AI 分类回退为“源日报标题 + 正文摘要”（`_ai_raw_summary`），预览/推送不再整体失败。
 

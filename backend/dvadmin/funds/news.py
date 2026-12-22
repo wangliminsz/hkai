@@ -291,6 +291,72 @@ def _llm_cred():
     return cred
 
 
+def _escape_raw_control_chars(text: str) -> str:
+    """Escape raw newlines/tabs that LLMs sometimes put inside JSON strings.
+
+    A raw newline inside a JSON string makes json.loads raise
+    "Unterminated string starting at ...". This repairs the common case
+    without trying to fix arbitrary broken JSON.
+    """
+    out: list[str] = []
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                out.append(ch)
+                escaped = False
+                continue
+            if ch == "\\":
+                out.append(ch)
+                escaped = True
+                continue
+            if ch == '"':
+                out.append(ch)
+                in_string = False
+                continue
+            if ch == "\n":
+                out.append("\\n")
+                continue
+            if ch == "\r":
+                out.append("\\r")
+                continue
+            if ch == "\t":
+                out.append("\\t")
+                continue
+            if ord(ch) < 0x20:
+                out.append(" ")
+                continue
+            out.append(ch)
+        else:
+            out.append(ch)
+            if ch == '"':
+                in_string = True
+    return "".join(out)
+
+
+def _json_loads_lenient(text: str):
+    try:
+        return json.loads(text)
+    except Exception:
+        return json.loads(_escape_raw_control_chars(text))
+
+
+def _ai_raw_summary(items: list[dict], limit: int = 1600) -> tuple[str, str]:
+    """LLM 不可用时的兜底: 直接用源日报标题 + 正文摘要。"""
+    if not items:
+        return "", ""
+    first = items[0]
+    raw = str(first.get("summary") or "").strip()
+    raw = re.sub(r"\n{3,}", "\n\n", raw)
+    title = str(first.get("title") or "AI 资讯").strip()
+    if len(raw) > limit:
+        cut = raw[:limit]
+        pos = cut.rfind("\n")
+        raw = (cut[:pos] if pos > limit // 2 else cut).rstrip() + "\n\n……（完整内容请点击「阅读详细版」）"
+    return title[:60], raw
+
+
 def _llm_json(prompt: str, max_tokens: int = 1600, system_prompt: str | None = None) -> dict:
     import litellm
 
@@ -330,7 +396,7 @@ def _llm_json(prompt: str, max_tokens: int = 1600, system_prompt: str | None = N
             text = re.sub(r"^```[a-zA-Z]*\s*", "", text)
             text = re.sub(r"```$", "", text).strip()
             m = re.search(r"\{.*\}", text, re.S)
-            return json.loads(m.group(0) if m else text)
+            return _json_loads_lenient(m.group(0) if m else text)
         except Exception as exc:  # noqa: BLE001
             last = exc
     raise last or RuntimeError("新闻简要生成失败")
@@ -525,9 +591,23 @@ def synthesize(items: list[dict], date_str: str, category: str = "finance") -> d
     small_news_json = json.dumps(small_slim, ensure_ascii=False)[:18000]
 
     summary_prompt = prompts.get_prompt(meta["summary_key"], meta["summary_prompt"]).format(news_json=news_json)
-    data = _llm_json(summary_prompt, max_tokens=2000, system_prompt=meta["editor"])
-    title = str(data.get("title") or "").strip()[:60]
-    summary = _normalize_summary(str(data.get("summary") or ""))
+    try:
+        data = _llm_json(summary_prompt,
+                         max_tokens=3000 if category == "ai" else 2000,
+                         system_prompt=meta["editor"])
+        title = str(data.get("title") or "").strip()[:60]
+        summary = _normalize_summary(str(data.get("summary") or ""))
+        if not summary:
+            raise RuntimeError("LLM returned empty summary")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[NEWS] summary generation failed (%s): %s", category, exc)
+        if category != "ai":
+            raise
+        # AI 资讯兜底: 直接用源日报内容，保证预览/推送不因 JSON 截断而失败
+        title, summary = _ai_raw_summary(items)
+        summary = _normalize_summary(summary)
+        if not summary:
+            raise
 
     # 两次 LLM 调用之间稍作停顿，降低 TPM/瞬时限流导致的第二次调用失败
     delay = float(getattr(settings, "NEWS_LLM_CALL_DELAY", 2) or 0)
