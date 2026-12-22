@@ -24,7 +24,8 @@
 		</div>
 
 		<div class="hint">
-			这里汇总<b>所有渠道</b>添加的飞书群。基金 / 新闻会推送到<b>所有已启用</b>的群；可直接开关单个群，或一键启用 / 停用全部群。
+			这里汇总<b>所有渠道</b>添加的飞书群。基金 / 新闻会推送到<b>所有已启用</b>的群；AI 资讯只推送到同时开启「AI 资讯」的群。
+			可直接开关单个群，或一键启用 / 停用全部群。
 		</div>
 
 		<div v-if="!loading && !filtered.length" class="empty">
@@ -58,9 +59,14 @@
 				<el-table-column prop="created_at" label="创建时间" min-width="160">
 					<template #default="{ row }"><span class="muted">{{ row.created_at || '-' }}</span></template>
 				</el-table-column>
-				<el-table-column label="启用" width="120" align="center" fixed="right">
+				<el-table-column label="启用" width="100" align="center" fixed="right">
 					<template #default="{ row }">
 						<el-switch :model-value="row.enabled" :loading="row._busy" @change="(val: boolean) => toggle(row, val)" />
+					</template>
+				</el-table-column>
+				<el-table-column label="AI 资讯" width="110" align="center" fixed="right">
+					<template #default="{ row }">
+						<el-switch :model-value="row.ai_news_enabled" :loading="row._aiBusy" @change="(val: boolean) => toggleAi(row, val)" />
 					</template>
 				</el-table-column>
 			</el-table>
@@ -71,7 +77,7 @@
 <script setup lang="ts" name="adminFeishuGroups">
 import { ref, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { listAllFeishuGroups, toggleFeishuGroup, bulkToggleFeishuGroups } from './api';
+import { listAllFeishuGroups, toggleFeishuGroup, toggleFeishuGroupAi, bulkToggleFeishuGroups } from './api';
 
 const listHeaderStyle = { background: '#1f1f1f', color: '#b1b4b8', borderColor: '#2a2a2a' };
 const loading = ref(false);
@@ -96,7 +102,7 @@ const load = async () => {
 	try {
 		const res: any = await listAllFeishuGroups();
 		if (res.code === 2000) {
-			items.value = (res.data?.items || []).map((it: any) => ({ ...it, _busy: false }));
+			items.value = (res.data?.items || []).map((it: any) => ({ ...it, _busy: false, _aiBusy: false }));
 		} else {
 			ElMessage.error(res.msg || '加载失败');
 		}
@@ -121,6 +127,23 @@ const toggle = async (row: any, val: boolean) => {
 		ElMessage.error(e?.message || '操作失败');
 	} finally {
 		row._busy = false;
+	}
+};
+
+const toggleAi = async (row: any, val: boolean) => {
+	row._aiBusy = true;
+	try {
+		const res: any = await toggleFeishuGroupAi(row.id, val);
+		if (res.code === 2000) {
+			row.ai_news_enabled = res.data?.ai_news_enabled ?? val;
+			ElMessage.success(res.msg || (row.ai_news_enabled ? '已开启 AI 资讯' : '已关闭 AI 资讯'));
+		} else {
+			ElMessage.warning(res.msg || '操作失败');
+		}
+	} catch (e: any) {
+		ElMessage.error(e?.message || '操作失败');
+	} finally {
+		row._aiBusy = false;
 	}
 };
 

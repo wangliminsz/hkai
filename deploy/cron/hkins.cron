@@ -7,3 +7,5 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 45 8  * * *   @APP_USER@ cd @BACKEND@ && @VENV@/bin/python manage.py news_daily --edition morning >> @LOG_DIR@/cron.log 2>&1
 45 8  * * 1-5 @APP_USER@ cd @BACKEND@ && @VENV@/bin/python manage.py funds_analysis >> @LOG_DIR@/cron.log 2>&1
 45 15 * * *  @APP_USER@ cd @BACKEND@ && @VENV@/bin/python manage.py news_daily --edition afternoon >> @LOG_DIR@/cron.log 2>&1
+0 10 * * *   @APP_USER@ cd @BACKEND@ && @VENV@/bin/python manage.py ai_news_daily --edition morning >> @LOG_DIR@/cron.log 2>&1
+0 18 * * *   @APP_USER@ cd @BACKEND@ && @VENV@/bin/python manage.py ai_news_daily --edition afternoon >> @LOG_DIR@/cron.log 2>&1

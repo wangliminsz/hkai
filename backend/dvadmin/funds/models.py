@@ -17,6 +17,7 @@ class ChannelFeishuGroup(CoreModel):
     name = models.CharField(max_length=128, verbose_name=_("群名称"))
     webhook_url = models.CharField(max_length=500, verbose_name=_("飞书群 Webhook"))
     enabled = models.BooleanField(default=True, verbose_name=_("启用"))
+    ai_news_enabled = models.BooleanField(default=True, verbose_name=_("接收 AI 资讯"))
     remark = models.CharField(max_length=255, blank=True, default="", verbose_name=_("备注"))
 
     class Meta:
@@ -43,7 +44,8 @@ class FundBroadcast(CoreModel):
         to=settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         db_constraint=False, related_name="fund_broadcasts", verbose_name=_("触发人"),
     )
-    kind = models.CharField(max_length=16, default="fund", verbose_name=_("类型"), help_text="fund / news / analysis")
+    kind = models.CharField(max_length=16, default="fund", verbose_name=_("类型"),
+                            help_text="fund / news / ai_news / analysis")
     edition = models.CharField(max_length=16, blank=True, default="", verbose_name=_("版次"), help_text="morning / afternoon")
     title = models.CharField(max_length=255, blank=True, default="", verbose_name=_("标题"))
     weekday = models.IntegerField(default=0, verbose_name=_("星期"))
@@ -69,12 +71,19 @@ class FundBroadcast(CoreModel):
 class NewsSource(CoreModel):
     """新闻源: 内置键(wallstreetcn/36kr/tencent/hackernews…) 或 自定义 RSS/Atom 地址。"""
 
-    KIND_CHOICES = (("builtin", "内置源"), ("rss", "RSS/Atom"))
+    KIND_CHOICES = (
+        ("builtin", "内置源"),
+        ("rss", "RSS/Atom"),
+        ("ai_daily", "AI 日报(全文 RSS)"),
+    )
+    CATEGORY_CHOICES = (("finance", "金融资讯"), ("ai", "AI 资讯"))
 
     name = models.CharField(max_length=128, verbose_name=_("名称"))
     kind = models.CharField(max_length=16, choices=KIND_CHOICES, default="rss", verbose_name=_("类型"))
+    category = models.CharField(max_length=16, choices=CATEGORY_CHOICES, default="finance",
+                                verbose_name=_("所属简报"), help_text="finance=金融资讯；ai=AI 资讯")
     value = models.CharField(max_length=500, verbose_name=_("键名或RSS地址"),
-                             help_text="builtin 时填键名(如 wallstreetcn)；rss 时填订阅地址")
+                             help_text="builtin 时填键名(如 wallstreetcn)；rss/ai_daily 时填订阅地址")
     keywords = models.CharField(max_length=255, blank=True, default="", verbose_name=_("关键词过滤"))
     limit = models.IntegerField(default=10, verbose_name=_("每源条数"))
     enabled = models.BooleanField(default=True, verbose_name=_("启用"))

@@ -142,6 +142,8 @@ journalctl -u hkins-worker@funds -f
 | Mon–Fri 08:45 | `manage.py funds_analysis` | `fund-analysis` | 逐只基金深度分析卡（QVeris，较慢） |
 | daily 08:45 | `manage.py news_daily --edition morning` | `news` | 早间新闻简报 |
 | daily 15:45 | `manage.py news_daily --edition afternoon` | `news` | 午间新闻简报 |
+| daily 10:00 | `manage.py ai_news_daily --edition morning` | `news` | 早间 AI 资讯简报 |
+| daily 18:00 | `manage.py ai_news_daily --edition afternoon` | `news` | 晚间 AI 资讯简报 |
 
 Cron only **enqueues**; the workers send. Weekend is skipped automatically by the commands.
 
@@ -151,6 +153,7 @@ Cron only **enqueues**; the workers send. Weekend is skipped automatically by th
 cd /home/hkai/app/deploy
 sudo -u hkai ./scripts/run_manage.sh funds_daily --weekday 0
 sudo -u hkai ./scripts/run_manage.sh news_daily --edition morning
+sudo -u hkai ./scripts/run_manage.sh ai_news_daily --edition morning
 sudo -u hkai ./scripts/run_manage.sh funds_analysis --weekday 0
 tail -f /var/log/hkins/cron.log
 ```

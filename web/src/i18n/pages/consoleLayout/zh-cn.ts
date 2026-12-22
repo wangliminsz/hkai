@@ -18,6 +18,7 @@ export default {
                     docai: 'AI 文件分析',
                     prompts: 'AI 提示词',
                     news: '新闻推送',
+                    aiNews: 'AI 资讯推送',
                     newsSources: '新闻源',
                     today: '今日消息',
                     lineBot: 'LineBot 管理',

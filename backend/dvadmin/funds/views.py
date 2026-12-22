@@ -42,7 +42,7 @@ class ChannelManagerPermission(BasePermission):
 
 def _serialize_group(g: ChannelFeishuGroup) -> dict:
     return {"id": g.id, "name": g.name, "webhook_url": g.webhook_url,
-            "enabled": g.enabled, "remark": g.remark}
+            "enabled": g.enabled, "ai_news_enabled": g.ai_news_enabled, "remark": g.remark}
 
 
 def _serialize_broadcast(b: FundBroadcast) -> dict:
@@ -77,6 +77,7 @@ def groups(request):
     obj = ChannelFeishuGroup.objects.create(
         tenant=tenant, name=name, webhook_url=url,
         enabled=bool(request.data.get("enabled", True)),
+        ai_news_enabled=bool(request.data.get("ai_news_enabled", True)),
         remark=str(request.data.get("remark") or ""),
     )
     return SuccessResponse(data=_serialize_group(obj), msg=_("已添加"))
@@ -96,6 +97,8 @@ def group_detail(request, pk: int):
             setattr(obj, field, str(request.data.get(field) or "").strip())
     if "enabled" in request.data:
         obj.enabled = bool(request.data.get("enabled"))
+    if "ai_news_enabled" in request.data:
+        obj.ai_news_enabled = bool(request.data.get("ai_news_enabled"))
     obj.save()
     return SuccessResponse(data=_serialize_group(obj), msg=_("已保存"))
 
@@ -108,7 +111,7 @@ def _serialize_admin_group(g: ChannelFeishuGroup) -> dict:
     tenant = g.tenant if g.tenant_id else None
     return {
         "id": g.id, "name": g.name, "webhook_url": g.webhook_url,
-        "enabled": g.enabled, "remark": g.remark,
+        "enabled": g.enabled, "ai_news_enabled": g.ai_news_enabled, "remark": g.remark,
         "tenant_id": g.tenant_id,
         "tenant_name": tenant.name if tenant else "",
         "tenant_code": tenant.tenant_code if tenant else "",
@@ -129,6 +132,7 @@ def admin_groups(request):
         "items": items,
         "total": len(items),
         "enabled": sum(1 for g in items if g["enabled"]),
+        "ai_news_enabled": sum(1 for g in items if g["ai_news_enabled"]),
     })
 
 
@@ -146,6 +150,22 @@ def admin_group_toggle(request, pk: int):
     obj.save(update_fields=["enabled", "update_datetime"])
     return SuccessResponse(data=_serialize_admin_group(obj),
                            msg=_("已启用") if obj.enabled else _("已停用"))
+
+
+@api_view(["PUT", "POST"])
+@permission_classes([SuperuserPermission])
+def admin_group_ai_toggle(request, pk: int):
+    """超管: 单个飞书群接收/不接收 AI 资讯(不传 ai_news_enabled 则切换)。"""
+    obj = ChannelFeishuGroup.objects.select_related("tenant").filter(id=pk).first()
+    if obj is None:
+        return ErrorResponse(msg=_("群不存在"))
+    if "ai_news_enabled" in request.data:
+        obj.ai_news_enabled = bool(request.data.get("ai_news_enabled"))
+    else:
+        obj.ai_news_enabled = not obj.ai_news_enabled
+    obj.save(update_fields=["ai_news_enabled", "update_datetime"])
+    return SuccessResponse(data=_serialize_admin_group(obj),
+                           msg=_("已开启 AI 资讯") if obj.ai_news_enabled else _("已关闭 AI 资讯"))
 
 
 @api_view(["POST"])
@@ -410,30 +430,37 @@ def news_html(request, date: str, edition: str, kind: str, tenant: str | None = 
 # --------------------------------------------------------------------------
 
 def _serialize_source(s: NewsSource) -> dict:
-    return {"id": s.id, "name": s.name, "kind": s.kind, "value": s.value,
-            "keywords": s.keywords, "limit": s.limit, "enabled": s.enabled, "sort": s.sort}
+    return {"id": s.id, "name": s.name, "kind": s.kind, "category": s.category,
+            "value": s.value, "keywords": s.keywords, "limit": s.limit,
+            "enabled": s.enabled, "sort": s.sort}
 
 
 @api_view(["GET", "POST"])
 @permission_classes([InternalPermission])
 def news_sources(request):
     if request.method == "GET":
-        rows = NewsSource.objects.order_by("sort", "id")
-        return SuccessResponse(data=[_serialize_source(s) for s in rows])
+        qs = NewsSource.objects.order_by("sort", "id")
+        category = str(request.query_params.get("category") or "").strip()
+        if category in ("finance", "ai"):
+            qs = qs.filter(category=category)
+        return SuccessResponse(data=[_serialize_source(s) for s in qs])
 
     name = str(request.data.get("name") or "").strip()
     kind = str(request.data.get("kind") or "rss").strip()
+    category = str(request.data.get("category") or "finance").strip()
     value = str(request.data.get("value") or "").strip()
     if not name or not value:
         return ErrorResponse(msg=_("请填写名称与键名/RSS地址"))
-    if kind not in ("builtin", "rss"):
-        return ErrorResponse(msg=_("类型必须是 builtin 或 rss"))
+    if kind not in ("builtin", "rss", "ai_daily"):
+        return ErrorResponse(msg=_("类型必须是 builtin / rss / ai_daily"))
+    if category not in ("finance", "ai"):
+        return ErrorResponse(msg=_("所属简报必须是 finance 或 ai"))
     if kind == "builtin" and value not in news.BUILTIN_KEYS:
         return ErrorResponse(msg=_("未知内置源"))
-    if kind == "rss" and not value.startswith("http"):
+    if kind in ("rss", "ai_daily") and not value.startswith("http"):
         return ErrorResponse(msg=_("RSS 地址必须以 http 开头"))
     obj = NewsSource.objects.create(
-        name=name, kind=kind, value=value,
+        name=name, kind=kind, category=category, value=value,
         keywords=str(request.data.get("keywords") or ""),
         limit=int(request.data.get("limit") or 10),
         enabled=bool(request.data.get("enabled", True)),
@@ -454,6 +481,10 @@ def news_source_detail(request, pk: int):
     for field in ("name", "kind", "value", "keywords"):
         if field in request.data:
             setattr(obj, field, str(request.data.get(field) or "").strip())
+    if "category" in request.data:
+        category = str(request.data.get("category") or "finance").strip()
+        if category in ("finance", "ai"):
+            obj.category = category
     if "limit" in request.data:
         obj.limit = int(request.data.get("limit") or 10)
     if "sort" in request.data:
@@ -470,14 +501,38 @@ def news_preview(request):
     now = datetime.now()
     date_str = now.strftime("%Y-%m-%d")
     try:
-        sources = NewsSource.objects.filter(enabled=True).order_by("sort", "id")
+        sources = NewsSource.objects.filter(enabled=True, category="finance").order_by("sort", "id")
         items, labels = news.collect(sources)
         if not items:
             return ErrorResponse(msg=_("没有抓到任何新闻（请检查新闻源）"))
-        brief = news.synthesize(items, date_str)
+        brief = news.synthesize(items, date_str, category="finance")
     except Exception as exc:  # noqa: BLE001
         logger.exception("[NEWS] preview failed")
         return ErrorResponse(msg=f"生成新闻简报失败: {exc}")
+    return SuccessResponse(data={
+        "date": date_str,
+        "title": brief["title"],
+        "summary": brief["summary"],
+        "source_count": len(list(dict.fromkeys(labels))),
+        "item_count": len(items),
+        "sources": list(dict.fromkeys(labels)),
+    })
+
+
+@api_view(["GET"])
+@permission_classes([InternalPermission])
+def ai_news_preview(request):
+    now = datetime.now()
+    date_str = now.strftime("%Y-%m-%d")
+    try:
+        sources = NewsSource.objects.filter(enabled=True, category="ai").order_by("sort", "id")
+        items, labels = news.collect(sources)
+        if not items:
+            return ErrorResponse(msg=_("没有抓到任何 AI 资讯（请检查 AI 新闻源）"))
+        brief = news.synthesize(items, date_str, category="ai")
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("[AI NEWS] preview failed")
+        return ErrorResponse(msg=f"生成 AI 资讯简报失败: {exc}")
     return SuccessResponse(data={
         "date": date_str,
         "title": brief["title"],
@@ -506,6 +561,30 @@ def news_broadcasts(request):
 @permission_classes([InternalPermission])
 def news_broadcast_detail(request, pk: int):
     b = FundBroadcast.objects.filter(id=pk, kind="news").first()
+    if b is None:
+        return ErrorResponse(msg=_("任务不存在"))
+    return SuccessResponse(data=_serialize_broadcast(b))
+
+
+@api_view(["GET", "POST"])
+@permission_classes([InternalPermission])
+def ai_news_broadcasts(request):
+    if request.method == "GET":
+        qs = FundBroadcast.objects.filter(kind="ai_news").order_by("-id")[:50]
+        return SuccessResponse(data=[_serialize_broadcast(b) for b in qs])
+    raw = str(request.data.get("edition") or "manual").strip()
+    edition = raw if raw.startswith("ai-") else f"ai-{raw}"
+    b = FundBroadcast.objects.create(user=request.user, kind="ai_news", edition=edition,
+                                     weekday=datetime.now().weekday(), status="queued")
+    broadcast_news.apply_async(args=[b.id], queue="news")
+    logger.info("[AI NEWS] broadcast %s queued by %s", b.id, request.user.username)
+    return SuccessResponse(data={"id": b.id}, msg=_("已提交，正在生成 AI 资讯并推送到全部渠道飞书群"))
+
+
+@api_view(["GET"])
+@permission_classes([InternalPermission])
+def ai_news_broadcast_detail(request, pk: int):
+    b = FundBroadcast.objects.filter(id=pk, kind="ai_news").first()
     if b is None:
         return ErrorResponse(msg=_("任务不存在"))
     return SuccessResponse(data=_serialize_broadcast(b))

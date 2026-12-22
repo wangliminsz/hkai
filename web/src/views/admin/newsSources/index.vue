@@ -19,10 +19,17 @@
 
 		<el-table :data="list" v-loading="loading" size="small">
 			<el-table-column prop="name" label="名称" min-width="150" />
-			<el-table-column label="类型" width="100" align="center">
+			<el-table-column label="所属简报" width="110" align="center">
+				<template #default="{ row }">
+					<el-tag :type="row.category === 'ai' ? 'warning' : 'primary'" size="small" effect="dark">
+						{{ row.category === 'ai' ? 'AI 资讯' : '金融资讯' }}
+					</el-tag>
+				</template>
+			</el-table-column>
+			<el-table-column label="类型" width="130" align="center">
 				<template #default="{ row }">
 					<el-tag :type="row.kind === 'builtin' ? 'primary' : 'success'" size="small" effect="dark">
-						{{ row.kind === 'builtin' ? '内置源' : 'RSS' }}
+						{{ row.kind === 'builtin' ? '内置源' : row.kind === 'ai_daily' ? 'AI日报(全文)' : 'RSS' }}
 					</el-tag>
 				</template>
 			</el-table-column>
@@ -46,10 +53,17 @@
 		<el-dialog v-model="visible" :title="form.id ? '编辑新闻源' : '新增新闻源'" width="560px" :close-on-click-modal="false" destroy-on-close>
 			<el-form :model="form" label-width="96px">
 				<el-form-item label="名称" required><el-input v-model="form.name" placeholder="如 华尔街见闻 / 某博客" /></el-form-item>
+				<el-form-item label="所属简报">
+					<el-select v-model="form.category" style="width:100%">
+						<el-option value="finance" label="金融资讯" />
+						<el-option value="ai" label="AI 资讯" />
+					</el-select>
+				</el-form-item>
 				<el-form-item label="类型">
 					<el-select v-model="form.kind" style="width:100%">
 						<el-option value="builtin" label="内置源" />
 						<el-option value="rss" label="RSS / Atom" />
+						<el-option value="ai_daily" label="AI 日报（全文 RSS）" />
 					</el-select>
 				</el-form-item>
 				<el-form-item label="键名" v-if="form.kind === 'builtin'" required>
@@ -93,7 +107,7 @@ const saving = ref(false);
 const visible = ref(false);
 const form = ref<any>({});
 
-const emptyForm = () => ({ id: 0, name: '', kind: 'builtin', value: '', keywords: '', limit: 10, sort: 1, enabled: true });
+const emptyForm = () => ({ id: 0, name: '', kind: 'builtin', category: 'finance', value: '', keywords: '', limit: 10, sort: 1, enabled: true });
 
 const load = async () => {
 	loading.value = true;

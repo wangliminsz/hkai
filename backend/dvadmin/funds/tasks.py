@@ -64,22 +64,27 @@ def broadcast_news(broadcast_id: int):
     b = FundBroadcast.objects.filter(id=broadcast_id).first()
     if b is None:
         return None
-    FundBroadcast.objects.filter(id=broadcast_id).update(status="running")
+    kind = "ai_news" if b.kind == "ai_news" else "news"
+    category = "ai" if kind == "ai_news" else "finance"
+    FundBroadcast.objects.filter(id=broadcast_id).update(status="running", kind=kind)
     try:
         now = datetime.now()
         date_str = now.strftime("%Y-%m-%d")
         now_label = now.strftime("%Y-%m-%d %H:%M")
 
-        sources = NewsSource.objects.filter(enabled=True).order_by("sort", "id")
+        sources = NewsSource.objects.filter(enabled=True, category=category).order_by("sort", "id")
         items, labels = news.collect(sources)
         if not items:
             raise RuntimeError("没有抓到任何新闻（请检查新闻源）")
-        brief = news.synthesize(items, date_str)
+        brief = news.synthesize(items, date_str, category=category)
         brief_log = f"[BRIEF] {brief['brief_error']}" if brief.get("brief_error") else ""
         sources_label = " / ".join(dict.fromkeys(labels)) or "-"
         edition = b.edition or "manual"
 
-        groups = list(ChannelFeishuGroup.objects.filter(enabled=True).select_related("tenant"))
+        groups = ChannelFeishuGroup.objects.filter(enabled=True)
+        if category == "ai":
+            groups = groups.filter(ai_news_enabled=True)
+        groups = list(groups.select_related("tenant"))
         logs: list[str] = [brief_log] if brief_log else []
         ok = fail = 0
         card_cache: dict = {}
@@ -93,16 +98,19 @@ def broadcast_news(broadcast_id: int):
                     brief_url = report_url = None
                     try:
                         brief_html = news.render_brief_html(
-                            brief, sources_label, date_str, edition, now_label, signature=sig)
+                            brief, sources_label, date_str, edition, now_label,
+                            signature=sig, category=category)
                         report_html = news.render_report_html(
-                            brief, items, sources_label, date_str, edition, now_label, signature=sig)
+                            brief, items, sources_label, date_str, edition, now_label,
+                            signature=sig, category=category)
                         brief_url, report_url = news.publish_html(
                             brief_html, report_html, date_str, edition, tenant_slug=slug)
                         logger.info("[NEWS] html links (%s): %s | %s", slug or "-", brief_url, report_url)
                     except Exception as exc:  # noqa: BLE001 - card still goes out without buttons
                         logger.warning("[NEWS] HTML publish failed (%s): %s", slug or "-", exc)
                     card = news.build_card(brief["title"], brief["summary"], sources_label, date_str,
-                                           now_label, brief_url=brief_url, report_url=report_url)
+                                           now_label, brief_url=brief_url, report_url=report_url,
+                                           category=category)
                     card_cache[key] = card
                 news.send_card(g.webhook_url, card)
                 ok += 1
@@ -112,14 +120,14 @@ def broadcast_news(broadcast_id: int):
             time.sleep(0.35)
 
         FundBroadcast.objects.filter(id=broadcast_id).update(
-            status="succeeded", kind="news", title=brief["title"], content=brief["summary"],
+            status="succeeded", kind=kind, title=brief["title"], content=brief["summary"],
             total_groups=len(groups), ok_count=ok, fail_count=fail, logs="\n".join(logs),
         )
-        logger.info("[NEWS] broadcast %s: %s/%s ok", broadcast_id, ok, len(groups))
+        logger.info("[NEWS] %s broadcast %s: %s/%s ok", kind, broadcast_id, ok, len(groups))
     except Exception as exc:  # noqa: BLE001
         FundBroadcast.objects.filter(id=broadcast_id).update(
-            status="failed", kind="news", logs=f"{type(exc).__name__}: {exc}")
-        logger.exception("[NEWS] broadcast %s failed", broadcast_id)
+            status="failed", kind=kind, logs=f"{type(exc).__name__}: {exc}")
+        logger.exception("[NEWS] %s broadcast %s failed", kind, broadcast_id)
     return None
 
 

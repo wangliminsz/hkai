@@ -7,6 +7,7 @@ urlpatterns = [
     path("groups/<int:pk>/", views.group_detail, name="funds-group-detail"),
     path("admin/groups/", views.admin_groups, name="funds-admin-groups"),
     path("admin/groups/<int:pk>/toggle/", views.admin_group_toggle, name="funds-admin-group-toggle"),
+    path("admin/groups/<int:pk>/ai-toggle/", views.admin_group_ai_toggle, name="funds-admin-group-ai-toggle"),
     path("admin/groups/bulk/", views.admin_groups_bulk, name="funds-admin-groups-bulk"),
     path("schedule/", views.schedule_preview, name="funds-schedule"),
     path("broadcasts/", views.broadcasts, name="funds-broadcasts"),
@@ -25,4 +26,7 @@ urlpatterns = [
          name="funds-news-html-tenant"),
     path("news/broadcasts/", views.news_broadcasts, name="funds-news-broadcasts"),
     path("news/broadcasts/<int:pk>/", views.news_broadcast_detail, name="funds-news-broadcast-detail"),
+    path("ai-news/preview/", views.ai_news_preview, name="funds-ai-news-preview"),
+    path("ai-news/broadcasts/", views.ai_news_broadcasts, name="funds-ai-news-broadcasts"),
+    path("ai-news/broadcasts/<int:pk>/", views.ai_news_broadcast_detail, name="funds-ai-news-broadcast-detail"),
 ]

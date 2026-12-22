@@ -18,6 +18,7 @@ export default {
                     docai: 'AI Document Analysis',
                     prompts: 'AI Prompts',
                     news: 'News Push',
+                    aiNews: 'AI News Push',
                     newsSources: 'News Sources',
                     today: "Today's Messages",
                     lineBot: 'LineBot',

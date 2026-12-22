@@ -103,6 +103,16 @@ def collect(sources) -> tuple[list[dict], list[str]]:
             limit = src.limit or 10
             if kind == "builtin":
                 rows = fetch_builtin(value, limit, src.keywords or "")
+            elif kind == "ai_daily":
+                rows = []
+                for feed_url in re.split(r"[,\s]+", value):
+                    if not feed_url.startswith("http"):
+                        continue
+                    rows = rss_parser.fetch_rss_full(
+                        feed_url, display, limit=limit, max_chars=30000)
+                    if rows:
+                        break
+                    logger.warning("[NEWS] ai_daily mirror failed: %s", feed_url)
             else:
                 fetch_limit = limit * 3 if (src.keywords or "").strip() else limit
                 rows = fetch_rss(value, display, fetch_limit)
@@ -184,6 +194,94 @@ _BRIEF_MD_PLAIN_PROMPT = """你是资深金融资讯编辑。根据下面的「�
 """
 
 
+_AI_SUMMARY_PROMPT = """你是资深 AI 行业资讯编辑。根据下面的「今日 AI 资讯 JSON」，写一份 AI 资讯简报。
+只输出 JSON，格式：
+{{
+  "title": "一句话定调（≤20字，如：模型竞赛转向工程落地）",
+  "summary": "飞书 lark_md 纯文本，≤800字。必须用以下结构，段与段之间空一行：\\n【今日摘要】…\\n\\n【模型与产品】…\\n\\n【开源与工程】…\\n\\n【论文与研究】…\\n\\n【行业观点】…"
+}}
+
+硬性要求：
+- 只用 JSON 中出现的事实与数字，绝不编造；数字精确。
+- 简体中文，客观中性，不写买入/卖出建议。
+- 每个板块 1-3 句，按重要性取舍；某板块无素材就写「今日暂无显著动态」。
+- 同一事件不要重复出现在多个板块。
+- summary 里不要出现 markdown 标题符号(#)，只用【】分块。
+
+=== 今日 AI 资讯 JSON ===
+{news_json}
+"""
+
+_AI_BRIEF_MD_PROMPT = """你是资深 AI 行业资讯编辑。根据下面的「今日 AI 资讯 JSON」，写一份**详细 markdown 文字版**简报。
+只输出 JSON，格式：{{"brief_md": "……markdown 正文……"}}（markdown 里的换行用 \\n 转义）。
+
+【markdown 要求】
+- 必须以 `# 今日 AI 资讯 · {date}` 开头，且只包含以下章节（顺序固定）：
+  `> **一句话定调**:…` → `---` → `## 一、模型与产品更新` → `## 二、开源与工程`
+  → `## 三、论文与研究` → `## 四、行业观点与生态` → `---` → `## 📌 关键数字`
+  → `## ⚠️ 风险与局限` → `## 🎯 今日 Takeaway`(≤80 字引用块)。
+- 每个板块 ≤6 条要点，按重要性排序；每条要点后**至少一条**来源子项，格式为 4 个空格缩进的
+  `    - 来源: [来源名](url)`；同一条要点若有多个来源，则每个来源各占一行。
+- 来源必须带 markdown 链接，url 一律取自 JSON，不要省略；正文 900-1700 字。
+- 只用 JSON 中出现的事实与数字，绝不编造；简体中文，客观中性。
+- 某板块无素材写「今日无重大消息」；不要用 ``` 代码围栏。
+
+=== 今日 AI 资讯 JSON ===
+{news_json}
+"""
+
+_AI_BRIEF_MD_PLAIN_PROMPT = """你是资深 AI 行业资讯编辑。根据下面的「今日 AI 资讯 JSON」，直接输出一份**详细 markdown 文字版**简报。
+不要输出 JSON，不要用 ``` 代码围栏，只输出 markdown 正文。
+
+【markdown 要求】
+- 必须以 `# 今日 AI 资讯 · {date}` 开头，且只包含以下章节（顺序固定）：
+  `> **一句话定调**:…` → `---` → `## 一、模型与产品更新` → `## 二、开源与工程`
+  → `## 三、论文与研究` → `## 四、行业观点与生态` → `---` → `## 📌 关键数字`
+  → `## ⚠️ 风险与局限` → `## 🎯 今日 Takeaway`(≤80 字引用块)。
+- 每个板块 ≤6 条要点，按重要性排序；每条要点后**至少一条**来源子项，格式为 4 个空格缩进的
+  `    - 来源: [来源名](url)`；同一条要点若有多个来源，则每个来源各占一行。
+- 来源必须带 markdown 链接，url 一律取自 JSON，不要省略；正文 900-1700 字。
+- 只用 JSON 中出现的事实与数字，绝不编造；简体中文，客观中性。
+- 某板块无素材写「今日无重大消息」。
+
+=== 今日 AI 资讯 JSON ===
+{news_json}
+"""
+
+CATEGORY_META = {
+    "finance": {
+        "label": "金融资讯",
+        "card_label": "今日金融资讯",
+        "page_title": "今日金融资讯",
+        "footer": "新闻播报",
+        "header_template": "blue",
+        "summary_key": "news.summary",
+        "brief_key": "news.brief_md",
+        "summary_prompt": _SUMMARY_PROMPT,
+        "brief_prompt": _BRIEF_MD_PROMPT,
+        "plain_prompt": _BRIEF_MD_PLAIN_PROMPT,
+        "editor": "你是资深金融资讯编辑。",
+    },
+    "ai": {
+        "label": "AI 资讯",
+        "card_label": "今日 AI 资讯",
+        "page_title": "今日 AI 资讯",
+        "footer": "AI 资讯播报",
+        "header_template": "indigo",
+        "summary_key": "ai_news.summary",
+        "brief_key": "ai_news.brief_md",
+        "summary_prompt": _AI_SUMMARY_PROMPT,
+        "brief_prompt": _AI_BRIEF_MD_PROMPT,
+        "plain_prompt": _AI_BRIEF_MD_PLAIN_PROMPT,
+        "editor": "你是资深 AI 行业资讯编辑。",
+    },
+}
+
+
+def _category_meta(category: str | None) -> dict:
+    return CATEGORY_META.get((category or "finance").strip(), CATEGORY_META["finance"])
+
+
 def _llm_cred():
     from dvadmin.aikeys import resolver
 
@@ -193,7 +291,7 @@ def _llm_cred():
     return cred
 
 
-def _llm_json(prompt: str, max_tokens: int = 1600) -> dict:
+def _llm_json(prompt: str, max_tokens: int = 1600, system_prompt: str | None = None) -> dict:
     import litellm
 
     cred = _llm_cred()
@@ -202,11 +300,12 @@ def _llm_json(prompt: str, max_tokens: int = 1600) -> dict:
         model = "openai/" + model
     base = cred.base_url or _opt("DEEPSEEK_BASE", "https://api.deepseek.com")
     api_key = cred.api_key
+    system = system_prompt or "你是资深金融资讯编辑，只输出 JSON。"
 
     last = None
     for attempt in range(2):
         kwargs = dict(model=model, api_key=api_key, base_url=base,
-                      messages=[{"role": "system", "content": "你是资深金融资讯编辑，只输出 JSON。"},
+                      messages=[{"role": "system", "content": system},
                                 {"role": "user", "content": prompt + ("\n\n务必只输出 JSON。" if attempt else "")}],
                       temperature=0.3, max_tokens=max_tokens,
                       response_format={"type": "json_object"})
@@ -237,7 +336,7 @@ def _llm_json(prompt: str, max_tokens: int = 1600) -> dict:
     raise last or RuntimeError("新闻简要生成失败")
 
 
-def _llm_text(prompt: str, max_tokens: int = 6000) -> str:
+def _llm_text(prompt: str, max_tokens: int = 6000, system_prompt: str | None = None) -> str:
     """纯文本/markdown 输出(不要求 JSON)，用于 JSON 解析失败时的兜底。"""
     import litellm
 
@@ -247,11 +346,12 @@ def _llm_text(prompt: str, max_tokens: int = 6000) -> str:
         model = "openai/" + model
     base = cred.base_url or _opt("DEEPSEEK_BASE", "https://api.deepseek.com")
     api_key = cred.api_key
+    system = system_prompt or "你是资深金融资讯编辑，只输出 markdown 正文。"
 
     last = None
     for attempt in range(2):
         kwargs = dict(model=model, api_key=api_key, base_url=base,
-                      messages=[{"role": "system", "content": "你是资深金融资讯编辑，只输出 markdown 正文。"},
+                      messages=[{"role": "system", "content": system},
                                 {"role": "user", "content": prompt + ("\n\n直接输出 markdown 正文，不要 JSON。" if attempt else "")}],
                       temperature=0.3, max_tokens=max_tokens)
         try:
@@ -309,11 +409,14 @@ def _short_exc(exc: Exception) -> str:
 
 
 def _generate_brief(date_str: str, news_json: str, small_news_json: str,
-                    prompt_template: str, prompt_note: str = "") -> tuple[str, str]:
+                    prompt_template: str, prompt_note: str = "",
+                    plain_template: str | None = None,
+                    system_prompt: str | None = None) -> tuple[str, str]:
     """三次尝试: 全量 JSON -> 精简 JSON + 更大 max_tokens -> 纯 markdown。"""
     errors: list[str] = []
     if prompt_note:
         errors.append(prompt_note)
+    plain_template = plain_template or _BRIEF_MD_PLAIN_PROMPT
 
     delay = float(getattr(settings, "NEWS_LLM_CALL_DELAY", 2) or 0)
     max_tokens = int(getattr(settings, "NEWS_BRIEF_MAX_TOKENS", 6000) or 6000)
@@ -322,7 +425,7 @@ def _generate_brief(date_str: str, news_json: str, small_news_json: str,
     # 1) 全量新闻 JSON，首次输出上限
     try:
         prompt = prompt_template.format(news_json=news_json, date=date_str)
-        md = _extract_brief_md(_llm_json(prompt, max_tokens=max_tokens))
+        md = _extract_brief_md(_llm_json(prompt, max_tokens=max_tokens, system_prompt=system_prompt))
         if md:
             return md, "; ".join(errors)
         errors.append("attempt1 empty brief_md")
@@ -336,7 +439,7 @@ def _generate_brief(date_str: str, news_json: str, small_news_json: str,
     # 2) 精简新闻 JSON(减少输入/上下文压力)，重试上限可配置(默认 18000)
     try:
         prompt = prompt_template.format(news_json=small_news_json, date=date_str)
-        md = _extract_brief_md(_llm_json(prompt, max_tokens=retry_tokens))
+        md = _extract_brief_md(_llm_json(prompt, max_tokens=retry_tokens, system_prompt=system_prompt))
         if md:
             return md, "; ".join(errors)
         errors.append("attempt2 empty brief_md")
@@ -349,8 +452,8 @@ def _generate_brief(date_str: str, news_json: str, small_news_json: str,
 
     # 3) 纯 markdown(不经过 JSON)，max_tokens 用 6000 避免模型拒绝过大上限
     try:
-        prompt = _BRIEF_MD_PLAIN_PROMPT.format(news_json=small_news_json, date=date_str)
-        raw = _llm_text(prompt, max_tokens=6000)
+        prompt = plain_template.format(news_json=small_news_json, date=date_str)
+        raw = _llm_text(prompt, max_tokens=6000, system_prompt=system_prompt)
         data = {}
         if raw.lstrip().startswith("{"):
             try:
@@ -404,12 +507,15 @@ def _pick_balanced(rows: list[dict], cap: int) -> list[dict]:
     return picked
 
 
-def synthesize(items: list[dict], date_str: str) -> dict:
+def synthesize(items: list[dict], date_str: str, category: str = "finance") -> dict:
     """返回 {title, summary, brief_md, brief_error}。
 
     摘要用一次 LLM 调用(小输出，稳定)；详细文字版单独调用，失败则降级为空串
     (文字版页面会退化为摘要分段)，并把失败原因写入 brief_error 供后台展示。
+    category=ai 时使用 AI 资讯专用提示词/章节。
     """
+    meta = _category_meta(category)
+
     def _slim(rows: list[dict]) -> list[dict]:
         return [{k: (it.get(k) or "") for k in ("src_name", "title", "summary", "time", "url")} for it in rows]
 
@@ -418,8 +524,8 @@ def synthesize(items: list[dict], date_str: str) -> dict:
     news_json = json.dumps(slim, ensure_ascii=False)[:30000]
     small_news_json = json.dumps(small_slim, ensure_ascii=False)[:18000]
 
-    summary_prompt = prompts.get_prompt("news.summary", _SUMMARY_PROMPT).format(news_json=news_json)
-    data = _llm_json(summary_prompt, max_tokens=2000)
+    summary_prompt = prompts.get_prompt(meta["summary_key"], meta["summary_prompt"]).format(news_json=news_json)
+    data = _llm_json(summary_prompt, max_tokens=2000, system_prompt=meta["editor"])
     title = str(data.get("title") or "").strip()[:60]
     summary = _normalize_summary(str(data.get("summary") or ""))
 
@@ -428,16 +534,17 @@ def synthesize(items: list[dict], date_str: str) -> dict:
     if delay:
         time.sleep(delay)
 
-    prompt_template = prompts.get_prompt("news.brief_md", _BRIEF_MD_PROMPT)
+    prompt_template = prompts.get_prompt(meta["brief_key"], meta["brief_prompt"])
     valid, why = _validate_brief_prompt(prompt_template)
     prompt_note = ""
     if not valid:
-        prompt_note = f"news.brief_md override invalid ({why}); using default"
+        prompt_note = f"{meta['brief_key']} override invalid ({why}); using default"
         logger.warning("[NEWS] %s", prompt_note)
-        prompt_template = _BRIEF_MD_PROMPT
+        prompt_template = meta["brief_prompt"]
 
     brief_md, brief_error = _generate_brief(
         date_str, news_json, small_news_json, prompt_template, prompt_note,
+        plain_template=meta["plain_prompt"], system_prompt=meta["editor"],
     )
     if not brief_md:
         logger.warning("[NEWS] brief_md generation failed (fallback to summary page): %s", brief_error)
@@ -539,12 +646,13 @@ def _render_page(title: str, body: str, footer: str) -> str:
 
 
 def render_brief_html(brief: dict, sources_label: str, date_str: str, edition: str, now_label: str,
-                      signature: str | None = None) -> str:
+                      signature: str | None = None, category: str = "finance") -> str:
     """文字版: 详细 markdown brief(一句话定调 + 分板块要点 + 关键数字 + 风险点 + Takeaway)。
 
     若 LLM 未返回 brief_md，则退化为「标题 + 飞书摘要分段」。
     """
-    title = f"今日金融资讯 · {date_str}"
+    meta_cfg = _category_meta(category)
+    title = f"{meta_cfg['page_title']} · {date_str}"
     meta = f"发布于 {date_str} · {edition} · 数据来源: {sources_label}"
     md = str(brief.get("brief_md") or "").strip()
     if md:
@@ -558,20 +666,22 @@ def render_brief_html(brief: dict, sources_label: str, date_str: str, edition: s
             body_md = f"<pre>{_esc(md)}</pre>"
         body = f'<p class="meta">{_esc(meta)}</p>\n{body_md}'
     else:
-        heading = f"【今日金融资讯 · {date_str}】{brief.get('title', '')}"
+        heading = f"【{meta_cfg['page_title']} · {date_str}】{brief.get('title', '')}"
         note = ""
         if brief.get("brief_error"):
             note = '<p class="fallback-note">⚠️ 详细文字版生成失败，以下为摘要版。</p>\n'
         body = (f'<h1>{_esc(heading)}</h1>\n<p class="meta">{_esc(meta + " · " + now_label)}</p>\n'
                 + note + _paragraphs(brief.get("summary", "")))
     sig = signature if signature is not None else resolve_signature(None)
-    return _render_page(title, body, f"Generated by {sig} · 新闻播报")
+    return _render_page(title, body, f"Generated by {sig} · {meta_cfg['footer']}")
 
 
 def render_report_html(brief: dict, items: list[dict], sources_label: str, date_str: str,
-                       edition: str, now_label: str, signature: str | None = None) -> str:
+                       edition: str, now_label: str, signature: str | None = None,
+                       category: str = "finance") -> str:
     """详细版: 摘要 + 按来源分组的全部资讯条目(标题/时间/摘要/原文链接)。"""
-    title = f"今日金融资讯 · {date_str} · 详细版"
+    meta_cfg = _category_meta(category)
+    title = f"{meta_cfg['page_title']} · {date_str} · 详细版"
     meta = f"{date_str} · {edition} · {now_label} · 共 {len(items)} 条"
     parts = [f"<h1>{_esc(title)}</h1>", f'<p class="meta">{_esc(meta)}</p>',
              "<h2>今日摘要</h2>", _paragraphs(brief.get("summary", ""))]
@@ -596,7 +706,7 @@ def render_report_html(brief: dict, items: list[dict], sources_label: str, date_
                 item += f"<p>{summary}</p>"
             parts.append(item + "</li>")
         parts.append("</ul>")
-    footer = f"Generated by {signature if signature is not None else resolve_signature(None)} · 新闻播报 · 数据来源: {sources_label}"
+    footer = f"Generated by {signature if signature is not None else resolve_signature(None)} · {meta_cfg['footer']} · 数据来源: {sources_label}"
     return _render_page(title, "\n".join(parts), footer)
 
 
@@ -648,8 +758,10 @@ def publish_html(brief_html: str, report_html: str, date_str: str, edition: str,
 
 
 def build_card(title: str, summary: str, sources_label: str, date_str: str, now_label: str,
-               brief_url: str | None = None, report_url: str | None = None) -> dict:
-    header = f"【今日金融资讯 · {date_str}】{title}"[:148]
+               brief_url: str | None = None, report_url: str | None = None,
+               category: str = "finance") -> dict:
+    meta_cfg = _category_meta(category)
+    header = f"【{meta_cfg['card_label']} · {date_str}】{title}"[:148]
     elements = [
         {"tag": "div", "text": {"tag": "lark_md", "content": summary}},
         {"tag": "hr"},
@@ -668,7 +780,7 @@ def build_card(title: str, summary: str, sources_label: str, date_str: str, now_
         elements.append({"tag": "action", "actions": actions})
     return {
         "config": {"wide_screen_mode": True},
-        "header": {"title": {"tag": "plain_text", "content": header}, "template": "blue"},
+        "header": {"title": {"tag": "plain_text", "content": header}, "template": meta_cfg["header_template"]},
         "elements": elements,
     }
 

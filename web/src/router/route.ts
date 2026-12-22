@@ -243,6 +243,15 @@ export const staticRoutes: Array<RouteRecordRaw> = [
 				},
 			},
 			{
+				path: '/admin/aiNews',
+				name: 'adminAiNews',
+				component: () => import('/@/views/admin/aiNews/index.vue'),
+				meta: {
+					proNotify: 'proNotify',
+					roles: ['admin'],
+				},
+			},
+			{
 				path: '/admin/newsSources',
 				name: 'adminNewsSources',
 				component: () => import('/@/views/admin/newsSources/index.vue'),

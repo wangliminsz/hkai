@@ -26,11 +26,16 @@
 					</el-tooltip>
 				</template>
 			</el-table-column>
-			<el-table-column label="启用" width="90" align="center">
-				<template #default="{ row }">
-					<el-tag :type="row.enabled ? 'success' : 'info'" size="small" effect="dark">{{ row.enabled ? '启用' : '停用' }}</el-tag>
-				</template>
-			</el-table-column>
+				<el-table-column label="启用" width="90" align="center">
+					<template #default="{ row }">
+						<el-tag :type="row.enabled ? 'success' : 'info'" size="small" effect="dark">{{ row.enabled ? '启用' : '停用' }}</el-tag>
+					</template>
+				</el-table-column>
+				<el-table-column label="AI 资讯" width="100" align="center">
+					<template #default="{ row }">
+						<el-tag :type="row.ai_news_enabled ? 'warning' : 'info'" size="small" effect="dark">{{ row.ai_news_enabled ? '接收' : '关闭' }}</el-tag>
+					</template>
+				</el-table-column>
 			<el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
 			<el-table-column label="操作" width="150" align="center" fixed="right">
 				<template #default="{ row }">
@@ -50,6 +55,7 @@
 						placeholder="飞书群机器人 Webhook，https://open.feishu.cn/open-apis/bot/v2/hook/…" />
 				</el-form-item>
 				<el-form-item label="启用"><el-switch v-model="form.enabled" /></el-form-item>
+				<el-form-item label="接收 AI 资讯"><el-switch v-model="form.ai_news_enabled" /></el-form-item>
 				<el-form-item label="备注"><el-input v-model="form.remark" /></el-form-item>
 			</el-form>
 			<template #footer>
@@ -73,7 +79,7 @@ const saving = ref(false);
 const visible = ref(false);
 const form = ref<any>({});
 
-const emptyForm = () => ({ id: 0, name: '', webhook_url: '', enabled: true, remark: '' });
+const emptyForm = () => ({ id: 0, name: '', webhook_url: '', enabled: true, ai_news_enabled: true, remark: '' });
 const truncate = (s: string) => (s && s.length > 60 ? s.slice(0, 60) + '…' : s);
 
 const load = async () => {

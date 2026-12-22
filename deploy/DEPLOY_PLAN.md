@@ -391,6 +391,8 @@ journalctl -u hkins-worker@docai -f
 | 周一~周五 08:45 | `funds_analysis` | fund-analysis |
 | 每天 08:45 | `news_daily --edition morning` | news |
 | 每天 15:45 | `news_daily --edition afternoon` | news |
+| 每天 10:00 | `ai_news_daily --edition morning` | news |
+| 每天 18:00 | `ai_news_daily --edition afternoon` | news |
 
 检查：
 

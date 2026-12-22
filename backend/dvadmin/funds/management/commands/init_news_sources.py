@@ -17,6 +17,14 @@ SEED = [
     ("万通保险新闻稿", "builtin", "yflife_news", 10, 11),
 ]
 
+AI_SEED = [
+    ("AI洞察日报", "ai_daily",
+     "https://justlovemaki.github.io/CloudFlare-AI-Insight-Daily/rss.xml,"
+     "https://cdn.jsdelivr.net/gh/justlovemaki/CloudFlare-AI-Insight-Daily@book/rss.xml,"
+     "https://raw.githubusercontent.com/justlovemaki/CloudFlare-AI-Insight-Daily/book/rss.xml",
+     1, 1),
+]
+
 
 class Command(BaseCommand):
     help = "初始化默认新闻源"
@@ -25,7 +33,18 @@ class Command(BaseCommand):
         for name, kind, value, limit, sort in SEED:
             obj, created = NewsSource.objects.get_or_create(
                 kind=kind, value=value,
-                defaults={"name": name, "limit": limit, "sort": sort, "enabled": True},
+                defaults={"name": name, "limit": limit, "sort": sort, "enabled": True,
+                          "category": "finance"},
             )
             self.stdout.write(("created " if created else "exists  ") + f"{name} ({value})")
+        for name, kind, value, limit, sort in AI_SEED:
+            obj, created = NewsSource.objects.get_or_create(
+                kind=kind, value=value,
+                defaults={"name": name, "limit": limit, "sort": sort, "enabled": True,
+                          "category": "ai"},
+            )
+            if not created and obj.category != "ai":
+                obj.category = "ai"
+                obj.save(update_fields=["category"])
+            self.stdout.write(("created " if created else "exists  ") + f"{name} ({value}) [ai]")
         self.stdout.write(self.style.SUCCESS("新闻源初始化完成"))
