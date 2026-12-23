@@ -38,13 +38,26 @@ def _resolve_preview_card(product: str, card_idx: int, style: str, edits: dict, 
         raw_idx = _style_card_raw_indices(template, product, style)[card_idx]
         card_tpl = (template.get("cards") or [])[raw_idx]
 
+        copy = template.get("copy") or {}
+        age = str(copy.get("preview_age") or "45")
         info = {
-            "name": "样例客户", "gender": "男性", "age": "45", "smoking": "非吸烟",
-            "currency": "美元", "annual_premium": "25,000", "premium_total": "50,000",
-            "premium_term": "2",
+            "name": str(copy.get("preview_name") or "样例客户"),
+            "gender": str(copy.get("preview_gender") or "男性"),
+            "age": age,
+            "age_anb": str(int(age) + 1) if age.isdigit() else "",
+            "smoking": str(copy.get("preview_smoking") or "非吸烟"),
+            "currency": str(copy.get("preview_currency") or "美元"),
+            "sum_insured": str(copy.get("preview_sum_insured") or "1,000,000"),
+            "base_sum_insured": str(copy.get("preview_base_sum_insured") or ""),
+            "upgrade_sum_insured": str(copy.get("preview_upgrade_sum_insured") or ""),
+            "annual_premium": str(copy.get("preview_annual_premium") or "25,000"),
+            "premium_total": str(copy.get("preview_premium_total") or "250,000"),
+            "premium_term": str(copy.get("preview_premium_term") or "10"),
+            "country_group": str(copy.get("preview_country_group") or "地区 B"),
             "plan_name": (template.get("copy") or {}).get("plan_default", product),
-            "policy_term_display": "终身", "salutation": "样例客户先生",
+            "policy_term_display": "终身",
         }
+        info["salutation"] = build_templated_cards.card_lib.salutation(info)
         ctx = build_templated_cards._build_ctx(
             {
                 "product": product, "plan_name": info["plan_name"], "info": info,

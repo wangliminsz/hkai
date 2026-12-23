@@ -3175,6 +3175,12 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
 - 注意：CIM 系列分「誠保一生」标准版（成人）与「— 摯愛寶」（孕妇/孩子）；当前 `cim` 模板的
   儿童病况、成长阶段两张卡偏儿童向。成人计划书封面会正确切换，但这两张卡的内容后续可再做成
   child/adult 变体（当前未按年龄隐藏卡片，避免 /detect 卡索引与实际渲染错位）。
+- **2026-12-23 模板预览年龄**：后台「卡片模板」预览的样例数据来自 `cards/preview.py`（原先硬编码 45 岁）。
+  现改为读取模板 `copy` 的 `preview_age` / `preview_gender` / `preview_name` / `preview_sum_insured` /
+  `preview_base_sum_insured` / `preview_upgrade_sum_insured` / `preview_annual_premium` /
+  `preview_premium_term` / `preview_premium_total`，缺省仍为 45 岁成人样例。CIM 设为 6 岁「小诚」，
+  预览显示 `她刚 6 岁...`，不再显示 45 岁。
+
 
 
 

@@ -34,7 +34,16 @@
       "严重疾病赔付后存活 1 年，86 岁前身故仍可再赔 100% 基本保额（人寿延伸保障）",
       "首 10 个保单年度提供 50% 基本保额的升级保障；早期危疾豁免 12 个月保费，严重疾病豁免往后全部保费",
       "86 岁前确诊严重脑退化症或柏金逊病，1 年后每年支付 6% 基本保额，直至身故"
-    ]
+    ],
+    "preview_age": "6",
+    "preview_gender": "女",
+    "preview_name": "小诚",
+    "preview_sum_insured": "300,000",
+    "preview_base_sum_insured": "200,000",
+    "preview_upgrade_sum_insured": "100,000",
+    "preview_annual_premium": "4,012",
+    "preview_premium_term": "15",
+    "preview_premium_total": "60,180"
   },
   "cards": [
     {
