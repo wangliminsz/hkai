@@ -94,8 +94,7 @@
             "value": "{info.premium_term}",
             "unit": "年"
           }
-        ],
-        "hero_image": "assets/cim-hero.jpg"
+        ]
       }
     },
     {

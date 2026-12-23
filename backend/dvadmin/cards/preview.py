@@ -79,7 +79,8 @@ def _resolve_preview_card(product: str, card_idx: int, style: str, edits: dict, 
         "title_zh_short", card.get("title_zh_short", card.get("title", "")))
 
     if card.get("layout") in ("llm-hero", "cover"):
-        img = card.get("hero_image") or (template.get("cover") or {}).get("image")
+        # 与生成流程一致：模板「封面图」优先，卡内固定 hero_image 只作兜底
+        img = (template.get("cover") or {}).get("image") or card.get("hero_image")
         if img:
             p = Path(img)
             if not p.is_absolute():

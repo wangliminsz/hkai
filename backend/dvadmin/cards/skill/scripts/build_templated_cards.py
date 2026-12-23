@@ -496,8 +496,8 @@ def main() -> int:
     for c in cards:
         if c.get("layout") not in ("llm-hero", "cover"):
             continue
-        # 用户上传的 --cover-image 最高优先；否则卡内已有图；否则模板 cover.image
-        img = args.cover_image or c.get(hero_field) or cover_img
+        # 用户上传的 --cover-image 最高优先；否则模板 cover.image；最后才用卡内固定图
+        img = args.cover_image or cover_img or c.get(hero_field)
         if img:
             p = Path(img)
             if not p.is_absolute():

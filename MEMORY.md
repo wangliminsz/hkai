@@ -3180,6 +3180,9 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
   `preview_base_sum_insured` / `preview_upgrade_sum_insured` / `preview_annual_premium` /
   `preview_premium_term` / `preview_premium_total`，缺省仍为 45 岁成人样例。CIM 设为 6 岁「小诚」，
   预览显示 `她刚 6 岁...`，不再显示 45 岁。
+- **2026-12-23 封面图优先级**：后台「封面图」修改不生效，是因为卡内 `hero_image` 覆盖了 `cover.image`。
+  已统一为 `用户上传 > 模板 cover.image > 卡内固定 hero_image`（`build_templated_cards.py` + `preview.py`）；
+  CIM 模板删除重复的 `hero_image`，以后只改「封面图」即可同时影响预览和真实生成。
 
 
 
