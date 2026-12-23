@@ -1,0 +1,48 @@
+{
+  "product": "cim",
+  "name": "保诚「诚保一生」危疾保险计划 (CIM3)",
+  "age_basis": "ANB",
+  "signature": { "keywords": ["誠保一生", "诚保一生", "CIM3"] },
+  "first_page": {
+    "extractors": [
+      {
+        "fields": ["name", "age", "gender", "smoking"],
+        "regex": "受保人姓名[:：]\\s*(.+?)\\s+翌年歲（ANB）[:：]\\s*(\\d+)歲\\s+性別[:：]\\s*(\\S+?)（(\\S+?)）"
+      },
+      { "fields": ["currency"], "regex": "保單貨幣\\s*[:：]\\s*(\\S+)" },
+      {
+        "fields": ["base_sum_insured", "annual_premium", "premium_term"],
+        "regex": "「誠保一生」危疾保險計劃\\s*\\(CIM3\\)\\s*([\\d,\\.]+)\\s+([\\d,\\.]+)\\s+(\\d+)\\s*年"
+      },
+      { "fields": ["upgrade_sum_insured"], "regex": "附有升級保障\\s*\\(CIME3\\)\\s*([\\d,\\.]+)" },
+      { "fields": ["sum_insured"], "regex": "總額\\s*([\\d,\\.]+)" },
+      { "fields": ["annual_premium_total"], "regex": "投保時每年總保費\\s*([\\d,\\.]+)" },
+      { "fields": ["country_group"], "regex": "國籍[:：]\\s*(.+)" }
+    ],
+    "plan_row": null
+  },
+  "tables": {
+    "years": {
+      "page_hints": ["基本計劃 – 説明摘要"],
+      "fallback_hints": ["説明摘要", "繳付保費總額"],
+      "cash": { "cols": { "year": 0, "premiums": 1, "guaranteed": 2, "terminal": 3, "total": 4 } },
+      "death": { "cols": { "year": 0, "premiums": 1, "guaranteed": 5, "terminal": 6, "total": 7 } }
+    },
+    "scenario": {
+      "page_hints": ["不同投資回報下的說明"],
+      "cash": {
+        "title_kind": "退保價值",
+        "cols": { "year": 0, "premiums": 1, "guaranteed": 2, "worst_terminal": 3, "worst_total": 4, "best_terminal": 5, "best_total": 6 }
+      },
+      "death": {
+        "title_kind": "身故保障",
+        "cols": { "year": 0, "premiums": 1, "guaranteed": 2, "worst_terminal": 3, "worst_total": 4, "best_terminal": 5, "best_total": 6 }
+      }
+    }
+  },
+  "key_periods": {
+    "cash": ["10", "15", "20", "30", "@ANB 66歲", "@ANB 86歲", "@ANB 101歲"],
+    "death": ["20", "30", "@ANB 66歲", "@ANB 86歲", "@ANB 101歲"],
+    "scenario": ["10", "20", "30", "@ANB 66歲", "@ANB 86歲", "@ANB 101歲"]
+  }
+}

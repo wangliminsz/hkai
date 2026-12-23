@@ -1,0 +1,461 @@
+{
+  "product": "cim",
+  "name": "保诚「诚保一生」危疾保险计划 (CIM3)",
+  "meta": {
+    "title": "誠保一生",
+    "width": 1080,
+    "height": 1440,
+    "footer": "仅供说明参考 · 一切以保单条款为准",
+    "theme": "pru-red",
+    "cover_layout": "pru",
+    "brand": "PRUDENTIAL 保誠保險",
+    "company": "PRU"
+  },
+  "cover": {
+    "image": "assets/cim-hero.jpg",
+    "overridable": [
+      "image"
+    ]
+  },
+  "copy": {
+    "label": "危疾保障",
+    "plan_short": "誠保一生",
+    "variant": "危疾保險計劃",
+    "plan_default": "保誠「誠保一生」危疾保險計劃 (CIM3)",
+    "english_name": "CIM3 Critical Illness Plan",
+    "audience": "儿童与家庭 · 一生守护",
+    "audience_long": "从孩子出生到人生下半场，用一份危疾保单覆盖儿童病况、早期危疾、严重疾病与晚年年金",
+    "hook": "一份保单 · 守护一生",
+    "tagline": "127 种病况 · 多重危疾保障",
+    "product_positioning": "儿童与家庭的全周期危疾保障",
+    "positioning_points": [
+      "127 种病况：56 种严重病况、49 种早期严重病况、15 种严重儿童病况、7 种次级严重儿童病况及深切治疗保障",
+      "严重疾病保障赔付后，86 岁（翌年岁）前仍可享严重疾病延伸保障，5 个疾病组别最高合共 900% 基本保额",
+      "严重疾病赔付后存活 1 年，86 岁前身故仍可再赔 100% 基本保额（人寿延伸保障）",
+      "首 10 个保单年度提供 50% 基本保额的升级保障；早期危疾豁免 12 个月保费，严重疾病豁免往后全部保费",
+      "86 岁前确诊严重脑退化症或柏金逊病，1 年后每年支付 6% 基本保额，直至身故"
+    ]
+  },
+  "cards": [
+    {
+      "role": "hero",
+      "kicker": "封面 · Cover",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "title",
+        "subtitle",
+        "salutation",
+        "hero_image"
+      ],
+      "bound_data": {
+        "brand_en": "PRUDENTIAL",
+        "brand_zh": "保誠保險",
+        "badge": "CIM3 · 危疾保障",
+        "eyebrow": "「誠保一生」危疾保險計劃",
+        "title_lines": [
+          "孩子 {info.age} 歲，",
+          "你已替孩子",
+          "想一輩子。"
+        ],
+        "ribbon": "首 10 年危疾／身故保障合共 {info.sum_insured_fmt} {info.currency}",
+        "title": "保誠「誠保一生」危疾保險計劃",
+        "title_zh_short": "誠保一生",
+        "english_name": "{copy.english_name}",
+        "hook": "{copy.hook}",
+        "salutation": "{info.salutation}",
+        "audience": "{copy.audience}",
+        "age": "{info.age}",
+        "product_label": "{copy.label}",
+        "variant": "{copy.variant}",
+        "stats": [
+          {
+            "label": "基本保額",
+            "value": "{info.base_sum_insured}",
+            "unit": "{info.currency}"
+          },
+          {
+            "label": "年繳保費",
+            "value": "{info.annual_premium_fmt}",
+            "unit": "{info.currency}/年"
+          },
+          {
+            "label": "繳費年期",
+            "value": "{info.premium_term}",
+            "unit": "年"
+          }
+        ],
+        "hero_image": "assets/cim-hero.jpg"
+      }
+    },
+    {
+      "role": "summary",
+      "kicker": "摘要 · Summary",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle"
+      ],
+      "bound_data": {
+        "eyebrow": "保障摘要",
+        "title": "一份保單 · 看懂核心",
+        "subtitle": "受保人 {info.name} · {copy.plan_short}",
+        "items": [
+          [
+            "受保人",
+            "{info.name}"
+          ],
+          [
+            "性別 / 年齡",
+            "{info.gender} / {info.age} 歲（翌年歲 {info.age_anb}）"
+          ],
+          [
+            "吸煙狀況",
+            "{info.smoking}"
+          ],
+          [
+            "保單貨幣",
+            "{info.currency}"
+          ],
+          [
+            "基本保額",
+            "{info.base_sum_insured} {info.currency}"
+          ],
+          [
+            "升級保障",
+            "{info.upgrade_sum_insured} {info.currency}（首 10 年）"
+          ],
+          [
+            "合共保額",
+            "{info.sum_insured_fmt} {info.currency}"
+          ],
+          [
+            "年繳保費",
+            "{info.annual_premium_fmt} {info.currency} / 年"
+          ],
+          [
+            "繳費年期",
+            "{info.premium_term} 年"
+          ],
+          [
+            "保費總額",
+            "{info.premium_total} {info.currency}"
+          ]
+        ]
+      }
+    },
+    {
+      "role": "coverage",
+      "kicker": "儿童病况 · Child Illness",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "兒童病況 · 定額賠付",
+        "title": "住院 3 天",
+        "subtitle": "肺炎等兒童病況，也有機會獲得定額賠付",
+        "headline": "3",
+        "headline_currency": "天",
+        "headline_label": "連續住院 · 嚴重兒童病況",
+        "items": [
+          {
+            "k": "嚴重兒童病況",
+            "v": "基本保額 20%",
+            "note": "包括嚴重自閉症譜系障礙、嚴重哮喘、嚴重濕疹、嚴重風疹及肺炎等 15 種病況"
+          },
+          {
+            "k": "次級嚴重兒童病況",
+            "v": "基本保額 5%",
+            "note": "呼吸系統疾病等組別；須連續 3 天屬醫療需要的住院治療，最高可賠 {calc: base_sum_insured * 0.05} {info.currency}"
+          },
+          {
+            "k": "保障年期",
+            "v": "至 18 歲（翌年歲）",
+            "note": "22 種兒童疾病；出生後 90 日內確診按 20% 賠付"
+          }
+        ]
+      }
+    },
+    {
+      "role": "multi",
+      "kicker": "人寿延伸 · Life Extension",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "examples"
+      ],
+      "bound_data": {
+        "eyebrow": "嚴重疾病賠過 · 人壽保障不歸零",
+        "title": "再賠 100%",
+        "subtitle": "嚴重疾病賠付後，人壽延伸保障仍可單獨計算",
+        "examples": [
+          {
+            "label": "首次嚴重疾病",
+            "amount": "100%",
+            "note": "56 種嚴重病況任何 1 種 · 基本保額 {info.base_sum_insured} {info.currency}",
+            "year": "確診即賠"
+          },
+          {
+            "label": "人壽延伸保障",
+            "amount": "100%",
+            "note": "確診後存活 1 年，於 86 歲（翌年歲）前身故 · 再賠基本保額",
+            "year": "額外 {info.base_sum_insured} {info.currency}"
+          },
+          {
+            "label": "合共",
+            "amount": "200%",
+            "note": "嚴重疾病 + 人壽延伸，保障不因一次賠付而歸零",
+            "year": "最高 {calc: base_sum_insured * 2} {info.currency}"
+          }
+        ]
+      }
+    },
+    {
+      "role": "points",
+      "kicker": "成长阶段 · Life Stages",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "從童年 · 一路保到成年",
+        "title": "孩子成長的每一段，保障重點都不一樣。",
+        "subtitle": "127 種病況，按嚴重程度分層守護",
+        "items": [
+          {
+            "title": "15 種嚴重兒童病況",
+            "body": "包括嚴重自閉症譜系障礙、嚴重哮喘、嚴重濕疹等；每次索償高達基本保額 20%"
+          },
+          {
+            "title": "7 種次級嚴重兒童病況",
+            "body": "包括肺炎等；須連續 3 天住院，每次索償高達基本保額 5%"
+          },
+          {
+            "title": "49 種早期嚴重病況",
+            "body": "包括原位癌及冠狀動脈血管成形術；每次索償高達基本保額 25%"
+          },
+          {
+            "title": "深切治療保障",
+            "body": "連續 3 日入住深切治療部，索償高達基本保額 20%"
+          },
+          {
+            "title": "56 種嚴重病況",
+            "body": "包括癌症、心臟病發作及中風；每次索償高達基本保額 100%"
+          }
+        ],
+        "note": "22 種兒童疾病保障至 18 歲（翌年歲）；預支保障總額不超過基本保額 95%"
+      }
+    },
+    {
+      "role": "numbers",
+      "kicker": "数字 · Key Numbers",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle"
+      ],
+      "bound_data": {
+        "eyebrow": "首 10 年 · 保障加 50%",
+        "title": "年繳 {info.annual_premium_fmt}，首 10 年保障加 50%。",
+        "subtitle": "升級保障於首 10 個保單年度額外提供 50% 基本保額",
+        "stats": [
+          {
+            "label": "基本保額",
+            "value": "{info.base_sum_insured}",
+            "unit": "{info.currency}"
+          },
+          {
+            "label": "升級保障",
+            "value": "{info.upgrade_sum_insured}",
+            "unit": "{info.currency}"
+          },
+          {
+            "label": "首 10 年合共",
+            "value": "{info.sum_insured_fmt}",
+            "unit": "{info.currency}"
+          },
+          {
+            "label": "年繳保費",
+            "value": "{info.annual_premium_fmt}",
+            "unit": "{info.currency}/年"
+          }
+        ]
+      }
+    },
+    {
+      "role": "coverage",
+      "kicker": "多重赔付 · Multiple Claims",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "5 個疾病組別 · 最高 900%",
+        "title": "真正漫長的，是重疾之後",
+        "subtitle": "首次嚴重疾病賠過，符合條件仍可繼續賠",
+        "headline": "900",
+        "headline_currency": "%",
+        "headline_label": "5 個疾病組別 · 最高 900% 基本保額",
+        "items": [
+          {
+            "k": "癌症",
+            "v": "額外 200%",
+            "note": "最多 2 次；兩次索償同屬癌症須相隔至少 3 年"
+          },
+          {
+            "k": "心臟病發作／中風",
+            "v": "額外 200%",
+            "note": "最多 2 次；與前次索償須相隔至少 1 年"
+          },
+          {
+            "k": "腦退化症／柏金遜病",
+            "v": "額外 100%",
+            "note": "最多 1 次；86 歲（翌年歲）前確診"
+          },
+          {
+            "k": "主要器官及功能相關疾病",
+            "v": "額外 200%",
+            "note": "最多 2 次；每種病況只賠 1 次"
+          },
+          {
+            "k": "其他嚴重病況",
+            "v": "額外 200%",
+            "note": "最多 2 次；不包括末期疾病及傷殘組別"
+          }
+        ]
+      }
+    },
+    {
+      "role": "points",
+      "kicker": "豁免与年金 · Waiver & Annuity",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "保費豁免與晚年收入",
+        "title": "保費豁免與晚年收入，都替家庭多留一步。",
+        "subtitle": "患病時減少供款壓力，長壽時多一份現金流",
+        "items": [
+          {
+            "title": "早期危疾保費豁免",
+            "body": "索償早期嚴重疾病或嚴重兒童病況後，豁免往後 12 個月基本計劃保費"
+          },
+          {
+            "title": "危疾保費豁免",
+            "body": "索償嚴重疾病保障後，豁免往後所有基本計劃保費"
+          },
+          {
+            "title": "親子保費豁免",
+            "body": "保單持有人或配偶身故，豁免計劃往後保費直至孩子 26 歲（翌年歲）"
+          },
+          {
+            "title": "嚴重腦退化症／柏金遜病終身年金",
+            "body": "86 歲前確診，1 年後每年支付基本保額 6%（約 {calc: base_sum_insured * 0.06} {info.currency}），直至身故"
+          }
+        ]
+      }
+    },
+    {
+      "role": "chart",
+      "kicker": "图表 · Cash Value",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "bar_chart",
+        "data_keys": [
+          "bars"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "時間 × 價值",
+        "title": "5 個節點 · 看懂現金價值",
+        "subtitle": "保證現金價值 + 非保證特別紅利，長線滾存"
+      }
+    },
+    {
+      "role": "irr",
+      "kicker": "收益率 · IRR",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "narrative"
+      ],
+      "generated": {
+        "kind": "irr_pills",
+        "data_keys": [
+          "pills"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "長期收益率",
+        "title": "時間替你 · 累積複利",
+        "subtitle": "有事賠付，無事累積；長線持有，複利效應更明顯",
+        "narrative": "危疾保障之外，保單同時累積保證現金價值與非保證特別紅利。時間越長，現金價值越有機會穩步增長。"
+      }
+    },
+    {
+      "role": "company",
+      "kicker": "公司 · Company",
+      "styles": [
+        "llm"
+      ],
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "承保公司",
+        "title": "保誠保險 · 實力背書",
+        "subtitle": "Prudential plc · 植根香港",
+        "items": [
+          {
+            "tag": "01",
+            "title": "1848 年創立",
+            "body": "Prudential plc 擁有超過 175 年保險經驗，業務遍及亞洲及非洲多個市場"
+          },
+          {
+            "tag": "02",
+            "title": "香港交易所上市",
+            "body": "Prudential plc 於香港聯合交易所上市（股份代號：2378），並在倫敦及紐約上市"
+          },
+          {
+            "tag": "03",
+            "title": "股東全資分紅計劃",
+            "body": "「誠保一生」為股東全資分紅計劃，保單可享非保證特別紅利"
+          },
+          {
+            "tag": "04",
+            "title": "香港承保",
+            "body": "由保誠保險有限公司承保，受香港保險業監管局監管"
+          }
+        ]
+      }
+    }
+  ]
+}
+

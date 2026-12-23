@@ -232,6 +232,31 @@ _PRU_SCEN_DEATH_HEADER = [
     "樂觀情景累積歸原紅利(E)", "樂觀情景終期紅利(F)", "樂觀情景身故賠償總額",
 ]
 
+# CIM（誠保一生）的版式与 TRST 不同：
+#   - 摘要表在 P2，一次包含「退保价值 + 身故/严重疾病保障」两组列
+#   - 情景表在 P3（现金价值）与 P4（身故/严重疾病），各 7 列（无累积红利列）
+_PRU_CIM_YEARS_HEADER = [
+    "保單年度終結", "繳付保費總額", "保證金額(A)", "非保證特別紅利(B)",
+    "退保價值總額(A)+(B)", "保證金額(C)+(D)", "非保證特別紅利(E)",
+    "身故保障／嚴重疾病保障總額(C)+(D)+(E)",
+]
+_PRU_CIM_SCEN_CASH_HEADER = [
+    "保單年度終結", "繳付保費總額", "保證金額(A)",
+    "悲觀情景非保證特別紅利(B)", "悲觀情景退保價值總額(A)+(B)",
+    "樂觀情景非保證特別紅利(C)", "樂觀情景退保價值總額(A)+(C)",
+]
+_PRU_CIM_SCEN_DEATH_HEADER = [
+    "保單年度終結", "繳付保費總額", "保證金額(A)",
+    "悲觀情景非保證特別紅利(B)", "悲觀情景身故／嚴重疾病保障總額(A)+(B)",
+    "樂觀情景非保證特別紅利(C)", "樂觀情景身故／嚴重疾病保障總額(A)+(C)",
+]
+
+
+def _is_pru_cim(first_text):
+    t = first_text or ""
+    return "誠保一生" in t or "诚保一生" in t or "CIM3" in t or "CIM " in t
+
+
 
 def _is_pru_proposal(first_text):
     """PRU 建议书的封面特征：保險計劃建議書 + 保誠/PRUDENTIAL。"""
@@ -321,6 +346,81 @@ def extract_pru_years(pdf_path, out_path):
             f"<!-- Page {page_no} -->\n\n"
             f"## 退保價值之説明摘要（現時假設基礎）\n\n{md}"
         )
+    return True
+
+
+def _cim_sum_amount(a, b):
+    def _n(v):
+        try:
+            return float(str(v).replace(",", "").strip() or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    total = _n(a) + _n(b)
+    return f"{total:,.0f}" if total == int(total) else f"{total:,.2f}"
+
+
+def extract_pru_cim_years(pdf_path, out_path):
+    """CIM P2「基本計劃 – 説明摘要」→ 8 列（现金 + 身故/危疾）表。"""
+    pages = _pru_find_pages(
+        pdf_path, ["説明摘要", "繳付保費總額", "退保價值"], exclude=["不同投資回報"]
+    )
+    if not pages:
+        return False
+    page_no = pages[0][0]
+    with pdfplumber.open(pdf_path) as pdf:
+        rows = _words_to_rows(pdf.pages[page_no - 1])
+    raw = _pru_rows_to_data(rows, 9)
+    data = []
+    for r in raw:
+        # 0 year, 1 premiums, 2 guaranteed cash, 3 bonus cash, 4 cash total,
+        # 5 guaranteed CI/death(C), 6 upgrade(D), 7 bonus(E), 8 CI/death total
+        if len(r) < 9:
+            continue
+        data.append([
+            r[0], r[1], r[2], r[3], r[4],
+            _cim_sum_amount(r[5], r[6]), r[7], r[8],
+        ])
+    md = _to_markdown(_PRU_CIM_YEARS_HEADER, data)
+    if not md:
+        return False
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(
+            f"<!-- Page {page_no} -->\n\n"
+            f"## 基本計劃 – 説明摘要（現時假設基礎）\n\n{md}"
+        )
+    return True
+
+
+def extract_pru_cim_scenario(pdf_path, out_path):
+    """CIM P3/P4「不同投資回報下的說明」→ 7 列现金 / 身故情景表。"""
+    def _kind(clean):
+        head = clean.split("不同投資回報下的說明")[0][-60:]
+        return "death" if ("身故保障" in head or "身故賠償" in head) else "cash"
+
+    pages = _pru_find_pages(
+        pdf_path, ["不同投資回報下的說明"], kind_of=_kind
+    )
+    if not pages:
+        return False
+    parts = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for page_no, _text, kind in pages:
+            header = _PRU_CIM_SCEN_DEATH_HEADER if kind == "death" else _PRU_CIM_SCEN_CASH_HEADER
+            rows = _words_to_rows(pdf.pages[page_no - 1])
+            data = _pru_rows_to_data(rows, len(header))
+            md = _to_markdown(header, data)
+            if not md:
+                continue
+            label = "身故保障／嚴重疾病保障" if kind == "death" else "退保價值"
+            parts.append(
+                f"<!-- Page {page_no} -->\n\n"
+                f"## {label} · 不同投資回報下的說明\n\n{md}"
+            )
+    if not parts:
+        return False
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write("\n\n---\n\n".join(parts))
     return True
 
 
@@ -610,13 +710,18 @@ def main():
     doc.close()
     product = detect_product(first_text)
     is_pru = _is_pru_proposal(first_text)
-    if is_pru:
+    is_pru_cim = is_pru and _is_pru_cim(first_text)
+    if is_pru_cim:
+        print("[detect] product=pru-cim (PRU CIM adapter)")
+    elif is_pru:
         print("[detect] product=pru (PRU adapter)")
     else:
         print(f"[detect] product={product}")
 
     years_path = os.path.join(args.output_dir, f"{base}-所有保单年.md")
-    if is_pru:
+    if is_pru_cim:
+        years_ok = extract_pru_cim_years(args.pdf, years_path)
+    elif is_pru:
         years_ok = extract_pru_years(args.pdf, years_path)
     elif product.startswith("ci") or product == "joy":
         years_ok = extract_pages_tables(args.pdf, ["附加說明文件", "現時假設基礎"], years_path)
@@ -651,17 +756,21 @@ def main():
         "首页信息": extract_first_page(
             args.pdf,
             os.path.join(args.output_dir, f"{base}-首页信息.md"),
-            page_numbers=[1, 3] if is_pru else None,
+            page_numbers=[1] if is_pru_cim else ([1, 3] if is_pru else None),
         ),
         "所有保单年": years_ok,
         "不同投资回报": (
-            extract_pru_scenario(args.pdf, scenario_path)
-            if is_pru
-            else extract_pages_tables(
-                args.pdf,
-                ["不同投資回報下的說明"],
-                scenario_path,
-                with_titles=True,
+            extract_pru_cim_scenario(args.pdf, scenario_path)
+            if is_pru_cim
+            else (
+                extract_pru_scenario(args.pdf, scenario_path)
+                if is_pru
+                else extract_pages_tables(
+                    args.pdf,
+                    ["不同投資回報下的說明"],
+                    scenario_path,
+                    with_titles=True,
+                )
             )
         ),
     }

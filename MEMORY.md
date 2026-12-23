@@ -3122,3 +3122,51 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
   AI 分类自动回退源日报正文；源正文也空时明确报错。`synthesize` 返回 `summary_error`，
   写入 `FundBroadcast.logs`（`[SUMMARY] ...`）并在「AI 资讯推送」预览页显示黄色提示。
 
+---
+
+## 38. Session log — 2026-12-23 (新增 PRU「誠保一生」图文卡产品)
+
+### 38.1 需求 / 素材
+- 新增产品 **`cim`**：保誠「誠保一生」危疾保險計劃 (CIM3)，参考 `refer-pru-cim/` 内的：
+  - `7岁 女 CIM3 20万 15年缴.pdf`（计划书，18 页，用于数据解析）
+  - `保诚-诚保一生.pdf`（产品手册，35 页，用于保障卖点）
+- 参考了外部 9 页样图（深绿+红、PRU 风格），但数字/文案以本项目计划书与产品手册为准，不照抄。
+
+### 38.2 数据解析（PRU CIM 适配）
+- `cards/skill/scripts/extract_proposal.py`：
+  - 新增 `_is_pru_cim()`（识别 `誠保一生` / `CIM3`）。
+  - 新增 `extract_pru_cim_years()`：P2「基本計劃 – 説明摘要」9 列原始行 → 合并「保證(C)+升級保障(D)」为 8 列。
+  - 新增 `extract_pru_cim_scenario()`：P3 现金价值 / P4 身故保障情景，各 7 列。
+  - `main()`：CIM 时首页只取 P1（[1]），并走 CIM 专用 years/scenario；TRST 原 PRU 适配不变。
+- 新增 `cards/skill/products/cim/parser.json`：
+  - 首页正则提取 name/age(ANB)/gender/smoking/currency/base_sum_insured/upgrade_sum_insured/sum_insured/annual_premium/premium_term。
+  - `age_basis=ANB` → 展示/IRR 用实际年龄（7 ANB → 6 岁）。
+  - tables.years：cash 列 2/3/4；death 列 5/6/7（已合并升级保障）。
+  - scenario：7 列 worst/best 映射到 worst_terminal/worst_total/best_terminal/best_total。
+- 实测该计划书：cash 7 行、death 5 行、scenario-cash 6 行；保费总额 4,012×15=60,180。
+
+### 38.3 卡片模板
+- 新增 `cards/skill/products/cim/template.json`（11 张 LLM 卡，theme `pru-red`，`cover_layout=pru`）：
+  1. 封面（PRU 深绿带 + 家庭实拍 + 红色重点条）
+  2. 保障摘要（基本保额/升级保障/合共保额/年缴/总额）
+  3. 住院 3 天（儿童病况：20% / 5% / 至 18 岁）
+  4. 再赔 100%（严重疾病后人寿延伸保障）
+  5. 成长阶段（15 / 7 / 49 / ICU / 56 种病况）
+  6. 首 10 年保障 +50%（升级保障 100,000）
+  7. 多重赔付 900%（5 个疾病组别）
+  8. 保费豁免与晚年年金（12 个月 / 全部豁免 / 亲子豁免 / 6% 年金）
+  9. 现金价值柱状图
+  10. IRR 收益率
+  11. 保诚公司实力
+- 新增 `assets/cim-hero.jpg`（从 ci-advanced-hero 复制，家庭实拍）。
+- `product_registry.py` 增加 `points` 角色中文名/提示，纯粹是后台展示优化。
+
+### 38.4 验证 / 部署
+- `validate_templates.py`：全部产品 parser/template 通过 jsonschema。
+- 实测 CIM 计划书：`extract_proposal.py` 三个 md 全部 OK；`extract_templated.py` 生成 data.json；
+  `build_templated_cards.py` 生成 11 张 cards.json；`render_llm.py` 用 Playwright 渲染 11 张 PNG + contact sheet 均成功。
+- 未提交 `refer-pru-cim/` 原始 PDF（仅作参考素材）；产品只需 parser/template/asset。
+- 上线：`git pull` 后无需迁移；重启 `hkins-web`（/detect 读新目录）即可；cards worker 若已缓存旧产品列表，重启 `hkins-worker@cards`。
+- 使用：超管「保险图文卡」上传计划书 → 应识别为「誠保一生 CIM3」→ 生成 11 张卡。
+
+

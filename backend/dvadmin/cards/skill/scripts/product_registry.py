@@ -124,6 +124,7 @@ _ROLE_NAMES = {
     "hero": "封面", "summary": "摘要", "numbers": "4 数字", "coverage": "保障重点",
     "multi": "多次赔付", "chart": "现金价值图", "irr": "收益率", "reasons": "4 个理由",
     "letter": "致受保人信", "essay": "人生阶段", "company": "公司实力", "note": "自定义卡",
+    "points": "要点清单",
 }
 
 _ROLE_HINTS = {
@@ -139,6 +140,7 @@ _ROLE_HINTS = {
     "essay": "完全替换正文 (200-400字)",
     "company": "品牌背书副标",
     "note": "自定义纯文字卡",
+    "points": "要点清单副标 (可展开逐条覆盖)",
 }
 
 
