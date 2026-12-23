@@ -45,6 +45,20 @@
             },
             "additionalProperties": false
           }
+        },
+        "age_rules": {
+          "type": "array",
+          "description": "按受保人实际年龄选择变体（如 child/adult）；年龄来自 first_page 的 age（ANB 已换算）。",
+          "items": {
+            "type": "object",
+            "required": ["key"],
+            "properties": {
+              "key": { "type": "string" },
+              "min_age": { "type": "integer" },
+              "max_age": { "type": "integer" }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

@@ -3183,6 +3183,12 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
 - **2026-12-23 封面图优先级**：后台「封面图」修改不生效，是因为卡内 `hero_image` 覆盖了 `cover.image`。
   已统一为 `用户上传 > 模板 cover.image > 卡内固定 hero_image`（`build_templated_cards.py` + `preview.py`）；
   CIM 模板删除重复的 `hero_image`，以后只改「封面图」即可同时影响预览和真实生成。
+- **2026-12-23 CIM 成人/儿童变体**：新增 parser `variant.age_rules`（按 `info.age` 选 child<18 / adult>=18），
+  `extract_templated.py` 支持；CIM 模板用 `cards[].variants.adult` 覆盖第 3、5 张卡：
+  - 第 3 张：儿童=住院 3 天/儿童病况；成人=早期危疾 25%（原位癌/冠状动脉成形术/ICU）
+  - 第 5 张：儿童=成长阶段 15/7/49/ICU/56；成人=人生下半场（56 严重/49 早期/多重 900%/年金/人寿延伸）
+  卡片总数仍为 11，`/detect` 预览索引不变；成人计划书（37 ANB，10 年缴 15,284）已实测 11 张渲染通过。
+
 
 
 

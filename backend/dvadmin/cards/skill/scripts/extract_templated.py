@@ -126,11 +126,25 @@ def collect_named_rows(tables: list[dict], key_periods: list[str], colmap: dict,
 # ── 变体识别（parser.json variant.rules 驱动）─────────────────────────
 
 
-def detect_variant(text: str, variant_cfg: dict | None) -> str:
-    if not variant_cfg or not variant_cfg.get("rules"):
+def detect_variant(text: str, variant_cfg: dict | None, info: dict | None = None) -> str:
+    if not variant_cfg:
         return ""
-    for rule in variant_cfg["rules"]:
+    age = card_lib.num((info or {}).get("age"))
+
+    # 关键词变体优先（CI 标准版/优越版等）
+    for rule in variant_cfg.get("rules") or []:
         if any(k in text for k in rule.get("keywords", [])):
+            return rule["key"]
+
+    # 年龄变体（如 child <18 / adult >=18）；info.age 已由 ANB 换算为实际年龄
+    if age and age > 0:
+        for rule in variant_cfg.get("age_rules") or []:
+            min_age = rule.get("min_age")
+            max_age = rule.get("max_age")
+            if min_age is not None and age < min_age:
+                continue
+            if max_age is not None and age > max_age:
+                continue
             return rule["key"]
     return ""
 
@@ -204,7 +218,7 @@ def main() -> int:
         info["premium_total_with_levy"] = info.get("premium_total", "")
         info["premium_total"] = f"{int(round(_ap * _pt)):,}"
 
-    variant = detect_variant(first_text, parser_cfg.get("variant"))
+    variant = detect_variant(first_text, parser_cfg.get("variant"), info)
     info["variant"] = variant
 
     # ── 表格 ──
