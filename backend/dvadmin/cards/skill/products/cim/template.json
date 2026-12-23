@@ -55,9 +55,9 @@
         "badge": "CIM3 · 危疾保障",
         "eyebrow": "「誠保一生」危疾保險計劃",
         "title_lines": [
-          "孩子 {info.age} 歲，",
-          "你已替孩子",
-          "想一輩子。"
+          "{if_age:18|她刚|您已} {info.age} 岁，",
+          "{if_age:18|您已替她|也该为自己}",
+          "想一辈子。"
         ],
         "ribbon": "首 10 年危疾／身故保障合共 {info.sum_insured_fmt} {info.currency}",
         "title": "保誠「誠保一生」危疾保險計劃",

@@ -133,6 +133,30 @@ ROLES_BY_STYLE = {
 
 
 _CALC_RE = re.compile(r"\{calc:\s*([^}]+)\}")
+_IF_AGE_RE = re.compile(r"\{if_age:\s*(\d+)\s*\|\s*([^{}|]*?)\s*\|\s*([^{}|]*?)\s*\}")
+
+
+def _resolve_if_age(tpl: str, ctx: dict) -> str:
+    """{if_age:18|未成年文案|成年文案} —— 按 info.age 选择文案。
+
+    年龄取 data.json 的 info.age（ANB 产品已换算为实际年龄）。
+    未提取到年龄时使用成年分支，避免出现空白标题。
+    """
+    info = ctx.get("info") or {}
+    try:
+        age = float(str(info.get("age", "")).replace(",", "").strip())
+    except (TypeError, ValueError):
+        age = None
+
+    def repl(m: re.Match) -> str:
+        threshold = int(m.group(1))
+        under = m.group(2)
+        over = m.group(3)
+        if age is None:
+            return over
+        return under if age < threshold else over
+
+    return _IF_AGE_RE.sub(repl, tpl)
 
 
 def _resolve_calc(expr: str, ctx: dict) -> str:
@@ -208,9 +232,12 @@ def _resolve_calc(expr: str, ctx: dict) -> str:
 
 
 def _resolve_str(tpl: str, ctx: dict) -> str:
-    """替换 {info.x} / {copy.y} / {variant} / {plan_name} / {calc: expr} 占位符。"""
+    """替换 {info.x} / {copy.y} / {variant} / {plan_name} / {calc: expr} / {if_age:...}。"""
 
-    # 先处理 {calc: ...} 表达式
+    # 先处理年龄条件文案
+    tpl = _resolve_if_age(tpl, ctx)
+
+    # 再处理 {calc: ...} 表达式
     tpl = _CALC_RE.sub(lambda m: _resolve_calc(m.group(1), ctx), tpl)
 
     def repl(m: re.Match) -> str:

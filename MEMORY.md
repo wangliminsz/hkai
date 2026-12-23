@@ -3168,5 +3168,13 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
 - 未提交 `refer-pru-cim/` 原始 PDF（仅作参考素材）；产品只需 parser/template/asset。
 - 上线：`git pull` 后无需迁移；重启 `hkins-web`（/detect 读新目录）即可；cards worker 若已缓存旧产品列表，重启 `hkins-worker@cards`。
 - 使用：超管「保险图文卡」上传计划书 → 应识别为「誠保一生 CIM3」→ 生成 11 张卡。
+- **2026-12-23 条件文案**：`build_templated_cards._resolve_str` 新增 `{if_age:18|未成年文案|成年文案}`，
+  按 `info.age` 选择（ANB 已换算实际年龄；缺失时走成年分支）。CIM 封面改为
+  `"{if_age:18|她刚|您已} {info.age} 岁，" / "{if_age:18|您已替她|也该为自己}" / "想一辈子。"`。
+  用法已写入 `cards/skill/references/card-plan.md`。
+- 注意：CIM 系列分「誠保一生」标准版（成人）与「— 摯愛寶」（孕妇/孩子）；当前 `cim` 模板的
+  儿童病况、成长阶段两张卡偏儿童向。成人计划书封面会正确切换，但这两张卡的内容后续可再做成
+  child/adult 变体（当前未按年龄隐藏卡片，避免 /detect 卡索引与实际渲染错位）。
+
 
 
