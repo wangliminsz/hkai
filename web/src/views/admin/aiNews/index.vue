@@ -32,6 +32,9 @@
 				</div>
 				<el-tag v-if="preview.date" size="small" effect="dark" type="info">{{ preview.date }}</el-tag>
 			</div>
+			<div v-if="preview.summary_error" class="warn">
+				摘要 LLM 失败，已使用源日报兜底：{{ preview.summary_error }}
+			</div>
 			<pre class="content">{{ preview.summary || '点击右上角「生成预览」查看今日 AI 简报（会调用 AI，约 10-40 秒）' }}</pre>
 		</section>
 
@@ -206,6 +209,11 @@ onUnmounted(() => {
 		font-size: 12px; line-height: 1.6; color: var(--cn-muted, #b1b4b8); white-space: pre-wrap;
 	}
 	.sub { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--cn-text-strong, #eaeaea); }
+	.warn {
+		margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: #e6a23c;
+		background: rgba(230, 162, 60, 0.1); border: 1px solid rgba(230, 162, 60, 0.3);
+		border-radius: 8px; padding: 8px 12px;
+	}
 	.err-log { color: #f56c6c; }
 	.hist { margin-top: 10px; background: transparent; }
 }

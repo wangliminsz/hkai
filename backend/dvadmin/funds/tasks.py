@@ -78,6 +78,7 @@ def broadcast_news(broadcast_id: int):
             raise RuntimeError("没有抓到任何新闻（请检查新闻源）")
         brief = news.synthesize(items, date_str, category=category)
         brief_log = f"[BRIEF] {brief['brief_error']}" if brief.get("brief_error") else ""
+        summary_log = f"[SUMMARY] {brief['summary_error']}" if brief.get("summary_error") else ""
         sources_label = " / ".join(dict.fromkeys(labels)) or "-"
         edition = b.edition or "manual"
 
@@ -85,7 +86,7 @@ def broadcast_news(broadcast_id: int):
         if category == "ai":
             groups = groups.filter(ai_news_enabled=True)
         groups = list(groups.select_related("tenant"))
-        logs: list[str] = [brief_log] if brief_log else []
+        logs: list[str] = [x for x in (summary_log, brief_log) if x]
         ok = fail = 0
         card_cache: dict = {}
         for g in groups:

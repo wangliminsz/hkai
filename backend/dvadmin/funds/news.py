@@ -342,6 +342,16 @@ def _json_loads_lenient(text: str):
         return json.loads(_escape_raw_control_chars(text))
 
 
+_PLACEHOLDER_CHARS = set(" .…·-—_,，。、:：;；!！?？\"'“”‘’()（）[]【】<>《》/\\|")
+
+
+def _is_meaningful(text, min_chars: int) -> bool:
+    """Reject empty/placeholder LLM output such as '...' or '…'."""
+    cleaned = "".join(ch for ch in str(text or "")
+                      if ch not in _PLACEHOLDER_CHARS and not ch.isspace())
+    return len(cleaned) >= min_chars
+
+
 def _ai_raw_summary(items: list[dict], limit: int = 1600) -> tuple[str, str]:
     """LLM 不可用时的兜底: 直接用源日报标题 + 正文摘要。"""
     if not items:
@@ -591,23 +601,27 @@ def synthesize(items: list[dict], date_str: str, category: str = "finance") -> d
     small_news_json = json.dumps(small_slim, ensure_ascii=False)[:18000]
 
     summary_prompt = prompts.get_prompt(meta["summary_key"], meta["summary_prompt"]).format(news_json=news_json)
+    summary_error = ""
     try:
         data = _llm_json(summary_prompt,
                          max_tokens=3000 if category == "ai" else 2000,
                          system_prompt=meta["editor"])
         title = str(data.get("title") or "").strip()[:60]
         summary = _normalize_summary(str(data.get("summary") or ""))
-        if not summary:
-            raise RuntimeError("LLM returned empty summary")
+        if not _is_meaningful(title, 4) or not _is_meaningful(summary, 30):
+            raise RuntimeError(
+                f"LLM placeholder/too-short response (title={title!r}, summary={summary[:80]!r})")
     except Exception as exc:  # noqa: BLE001
-        logger.warning("[NEWS] summary generation failed (%s): %s", category, exc)
+        summary_error = _short_exc(exc)
+        logger.warning("[NEWS] summary generation failed (%s): %s", category, summary_error)
         if category != "ai":
             raise
-        # AI 资讯兜底: 直接用源日报内容，保证预览/推送不因 JSON 截断而失败
+        # AI 资讯兜底: 直接用源日报内容，保证预览/推送不因 JSON 截断/占位符而失败
         title, summary = _ai_raw_summary(items)
         summary = _normalize_summary(summary)
-        if not summary:
-            raise
+        if not _is_meaningful(summary, 30):
+            raise RuntimeError(
+                f"AI 日报正文为空，无法生成摘要（请检查 RSS content:encoded）: {summary_error}")
 
     # 两次 LLM 调用之间稍作停顿，降低 TPM/瞬时限流导致的第二次调用失败
     delay = float(getattr(settings, "NEWS_LLM_CALL_DELAY", 2) or 0)
@@ -629,7 +643,8 @@ def synthesize(items: list[dict], date_str: str, category: str = "finance") -> d
     if not brief_md:
         logger.warning("[NEWS] brief_md generation failed (fallback to summary page): %s", brief_error)
 
-    return {"title": title, "summary": summary, "brief_md": brief_md, "brief_error": brief_error}
+    return {"title": title, "summary": summary, "brief_md": brief_md,
+            "brief_error": brief_error, "summary_error": summary_error}
 
 
 _HTML_CSS = """

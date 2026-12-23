@@ -516,6 +516,7 @@ def news_preview(request):
         "source_count": len(list(dict.fromkeys(labels))),
         "item_count": len(items),
         "sources": list(dict.fromkeys(labels)),
+        "summary_error": brief.get("summary_error", ""),
     })
 
 
@@ -540,6 +541,7 @@ def ai_news_preview(request):
         "source_count": len(list(dict.fromkeys(labels))),
         "item_count": len(items),
         "sources": list(dict.fromkeys(labels)),
+        "summary_error": brief.get("summary_error", ""),
     })
 
 

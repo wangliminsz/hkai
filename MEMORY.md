@@ -3117,4 +3117,8 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
 - **2026-12-23 修复**：AI 预览报 `Unterminated string starting at ...`（LLM 在 JSON 字符串里输出原始换行/输出被截断）。
   `news._json_loads_lenient()` 会转义 JSON 字符串内的原始控制字符；AI 摘要 `max_tokens` 2000→3000；
   摘要 LLM 仍失败时 AI 分类回退为“源日报标题 + 正文摘要”（`_ai_raw_summary`），预览/推送不再整体失败。
+- **2026-12-23 修复 2**：飞书卡片出现标题/摘要只有 `...`。LLM 有时返回占位符 `...` 而不是正文；
+  新增 `_is_meaningful()`（标题≥4、摘要≥30 个有效字符）拒绝 `...`/纯标点/过短内容；
+  AI 分类自动回退源日报正文；源正文也空时明确报错。`synthesize` 返回 `summary_error`，
+  写入 `FundBroadcast.logs`（`[SUMMARY] ...`）并在「AI 资讯推送」预览页显示黄色提示。
 
