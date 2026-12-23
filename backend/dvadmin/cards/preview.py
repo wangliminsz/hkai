@@ -19,6 +19,26 @@ def _style_card_raw_indices(template: dict, product: str, style: str) -> list[in
     return out
 
 
+def _age_variant(product: str, age: str) -> str:
+    """Resolve parser.json variant.age_rules for the preview sample age."""
+    import product_registry
+
+    try:
+        age_val = float(str(age).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return ""
+    rules = (product_registry.load_parser(product).get("variant") or {}).get("age_rules") or []
+    for rule in rules:
+        min_age = rule.get("min_age")
+        max_age = rule.get("max_age")
+        if min_age is not None and age_val < min_age:
+            continue
+        if max_age is not None and age_val > max_age:
+            continue
+        return str(rule.get("key") or "")
+    return ""
+
+
 def _resolve_preview_card(product: str, card_idx: int, style: str, edits: dict, sample_data: dict | None):
     pipeline._ensure_imports()
     import build_templated_cards
@@ -58,14 +78,20 @@ def _resolve_preview_card(product: str, card_idx: int, style: str, edits: dict, 
             "policy_term_display": "终身",
         }
         info["salutation"] = build_templated_cards.card_lib.salutation(info)
+        preview_variant = _age_variant(product, age)
         ctx = build_templated_cards._build_ctx(
             {
                 "product": product, "plan_name": info["plan_name"], "info": info,
+                "variant": preview_variant,
                 "tables": {"years": {"cash": [], "death": []}, "scenario": {"cash": [], "death": []}},
             },
-            template, "",
+            template, preview_variant,
         )
         bound = dict(card_tpl.get("bound_data") or {})
+        if preview_variant:
+            v_over = (card_tpl.get("variants") or {}).get(preview_variant)
+            if isinstance(v_over, dict):
+                bound = build_templated_cards._deep_merge(bound, v_over)
         role_layout = build_templated_cards.ROLE_TO_LAYOUT.get(
             style, build_templated_cards.ROLE_TO_LAYOUT["llm"])
         layout = role_layout.get(card_tpl.get("role"), "llm-letter")

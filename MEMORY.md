@@ -3188,6 +3188,9 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
   - 第 3 张：儿童=住院 3 天/儿童病况；成人=早期危疾 25%（原位癌/冠状动脉成形术/ICU）
   - 第 5 张：儿童=成长阶段 15/7/49/ICU/56；成人=人生下半场（56 严重/49 早期/多重 900%/年金/人寿延伸）
   卡片总数仍为 11，`/detect` 预览索引不变；成人计划书（37 ANB，10 年缴 15,284）已实测 11 张渲染通过。
+- 模板编辑器预览也按 `copy.preview_age` 走 `variant.age_rules`：CIM 预览年龄 6 显示儿童卡；
+  把 `preview_age` 改成 36 后，第 3/5 张会预览成人变体（`preview.py` 已应用 `variants` 深合并）。
+
 
 
 
