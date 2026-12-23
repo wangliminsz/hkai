@@ -307,7 +307,7 @@
       "bound_data": {
         "eyebrow": "5 個疾病組別 · 最高 900%",
         "title": "真正漫長的，是重疾之後",
-        "subtitle": "首次嚴重疾病賠過，符合條件仍可繼續賠",
+        "subtitle": "首次嚴重疾病賠過，符合條件仍可繼續賠；最高合共 {calc: base_sum_insured * 9} {info.currency}",
         "headline": "900",
         "headline_currency": "%",
         "headline_label": "5 個疾病組別 · 最高 900% 基本保額",
@@ -458,4 +458,3 @@
     }
   ]
 }
-
