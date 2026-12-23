@@ -921,7 +921,16 @@ def render_hero_pru(meta: dict, card: dict, index: int, total: int) -> str:
     headline = "".join(f'<span class="line">{esc(x)}</span>' for x in lines)
 
     ribbon = str(card.get("ribbon") or "")
-    ribbon_html = f'<div class="pru-ribbon">{esc(ribbon)}</div>' if ribbon else ""
+    ribbon_color = str(card.get("ribbon_color") or "").strip()
+    if ribbon_color.startswith("#") and len(ribbon_color) == 7 and all(
+        c in "0123456789abcdefABCDEF" for c in ribbon_color[1:]
+    ):
+        ribbon_html = (
+            f'<div class="pru-ribbon" style="background:{ribbon_color};">'
+            f"{esc(ribbon)}</div>"
+        ) if ribbon else ""
+    else:
+        ribbon_html = f'<div class="pru-ribbon">{esc(ribbon)}</div>' if ribbon else ""
     badge_html = f'<div class="pru-badge">{esc(badge)}</div>' if badge else ""
 
     img_uri = _load_image_data_uri(card.get("hero_image", ""))

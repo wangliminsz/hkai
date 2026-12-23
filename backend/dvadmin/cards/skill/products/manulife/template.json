@@ -7,11 +7,12 @@
     "height": 1440,
     "footer": "仅供说明参考 · 一切以保单条款为准",
     "theme": "manulife-green",
+    "cover_layout": "pru",
     "brand": "Manulife 宏利",
     "company": "MNL"
   },
   "cover": {
-    "image": "assets/manulife-hero.jpg",
+    "image": "assets/road04.jpg",
     "overridable": [
       "image"
     ]
@@ -53,7 +54,16 @@
         "hero_image"
       ],
       "bound_data": {
-        "eyebrow": "{copy.tagline}",
+        "brand_en": "MANULIFE",
+        "brand_zh": "宏利保险",
+        "badge": "宏挚传承 · 储蓄保险",
+        "eyebrow": "「宏挚传承」储蓄保险计划",
+        "title_lines": [
+          "为未来，",
+          "留一份从容"
+        ],
+        "ribbon": "5 年缴清 · 年缴 {info.annual_premium_fmt} {info.currency}",
+        "ribbon_color": "#D71920",
         "title": "宏利-宏挚传承",
         "title_zh_short": "宏利-宏挚传承",
         "english_name": "{copy.english_name}",
