@@ -12,7 +12,7 @@
     "company": "PRU"
   },
   "cover": {
-    "image": "assets/cim-hero.jpg",
+    "image": "assets/road04.jpg",
     "overridable": [
       "image"
     ]
@@ -65,8 +65,8 @@
         "eyebrow": "「誠保一生」危疾保險計劃",
         "title_lines": [
           "{if_age:18|她刚|您已} {info.age} 岁，",
-          "{if_age:18|您已替她|也该为自己}",
-          "想一辈子。"
+          "{if_age:18|您已替她|也该为自己}，想一辈子",
+          ""
         ],
         "ribbon": "首 10 年危疾／身故保障合共 {info.sum_insured_fmt} {info.currency}",
         "title": "保誠「誠保一生」危疾保險計劃",
