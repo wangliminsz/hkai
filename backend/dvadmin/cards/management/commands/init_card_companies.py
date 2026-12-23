@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""初始化保险公司字典(YF/AIA) 并把现有产品的 template.meta.company 归类。幂等。"""
+"""初始化保险公司字典(YF/AIA/PRU/MNL) 并把现有产品的 template.meta.company 归类。幂等。"""
 import json
 
 from django.core.management.base import BaseCommand
@@ -11,6 +11,7 @@ SEED = [
     ("YF", "YF Life 万通保险", 1),
     ("AIA", "AIA HK 友邦保险", 2),
     ("PRU", "Prudential 保诚保险", 3),
+    ("MNL", "Manulife 宏利保险", 4),
 ]
 
 
@@ -20,6 +21,8 @@ def _infer(brand: str) -> str:
         return "AIA"
     if "PRUDENTIAL" in b or "保誠" in (brand or "") or "保诚" in (brand or ""):
         return "PRU"
+    if "MANULIFE" in b or "宏利" in (brand or ""):
+        return "MNL"
     if "YF" in b or "萬通" in (brand or "") or "万通" in (brand or ""):
         return "YF"
     return ""

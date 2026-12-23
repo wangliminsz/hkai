@@ -398,6 +398,10 @@ def build_cards(data: dict, template: dict, *, style: str = "llm") -> list[dict]
                     sys.stderr.write(f"[build_templated] LLM {slot} failed: {exc}\n")
             body = card_lib.strip_salutation_prefix(body)
             body = card_lib.strip_signature_suffix(body)
+            # LLM 不可用或返回空时，回退到模板 bound_data.body，
+            # 保证预览/无 LLM 环境也有完整正文。
+            if not body:
+                body = str(resolved.get("body") or "")
             card["body"] = body
 
         # 生成型数据（bar_chart / irr_pills / 表格卡）——

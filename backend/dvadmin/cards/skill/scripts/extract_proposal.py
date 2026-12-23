@@ -161,6 +161,8 @@ def clean_text(text):
                 or "建議書摘要" in clean
                 or "受保人姓名" in clean
                 or "受保人資料" in clean
+                or "擬受保" in clean
+                or "計劃摘要" in clean
                 or "基本計劃" in clean
             ):
                 skip = False
@@ -752,11 +754,29 @@ def main():
                 break
 
     scenario_path = os.path.join(args.output_dir, f"{base}-不同投资回报.md")
+    parser_cfg = {}
+    if not (is_pru or is_pru_cim):
+        try:
+            import sys as _sys
+            from pathlib import Path as _Path
+            _sys.path.insert(0, str(_Path(__file__).resolve().parent))
+            import product_registry
+            parser_cfg = product_registry.load_parser(product)
+        except Exception:
+            parser_cfg = {}
+    first_pages = None
+    if is_pru_cim:
+        first_pages = [1]
+    elif is_pru:
+        first_pages = [1, 3]
+    else:
+        first_pages = (parser_cfg.get("first_page") or {}).get("pages")
+    scen_cfg = (parser_cfg.get("tables") or {}).get("scenario") or {}
     results = {
         "首页信息": extract_first_page(
             args.pdf,
             os.path.join(args.output_dir, f"{base}-首页信息.md"),
-            page_numbers=[1] if is_pru_cim else ([1, 3] if is_pru else None),
+            page_numbers=first_pages,
         ),
         "所有保单年": years_ok,
         "不同投资回报": (
@@ -767,9 +787,10 @@ def main():
                 if is_pru
                 else extract_pages_tables(
                     args.pdf,
-                    ["不同投資回報下的說明"],
+                    scen_cfg.get("page_hints") or ["不同投資回報下的說明"],
                     scenario_path,
                     with_titles=True,
+                    exclude_keywords=scen_cfg.get("exclude_keywords"),
                 )
             )
         ),

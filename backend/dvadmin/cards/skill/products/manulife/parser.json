@@ -1,0 +1,45 @@
+{
+  "product": "manulife",
+  "name": "宏摯家傳承保險計劃 (Manulife)",
+  "signature": { "keywords": ["宏摯家傳承", "宏挚家传承", "宏摯傳承", "宏挚传承", "Manulife"] },
+  "first_page": {
+    "pages": [1, 2],
+    "extractors": [
+      { "fields": ["name"], "regex": "擬受保[⼈人]\\s*[:：]\\s*(.+?)\\s*$" },
+      { "fields": ["gender", "age", "risk_class"], "regex": "性別\\s*[/／]\\s*年齡\\s*[/／]\\s*收費標準\\s*[:：]\\s*(\\S+?)\\s*[/／]\\s*(\\d+)\\s*[/／]\\s*(\\S+)" },
+      { "fields": ["currency"], "regex": "貨幣\\s*[:：]\\s*(\\S+)" },
+      { "fields": ["nominal_amount"], "regex": "基本計劃名義[⾦金]額\\s*[:：]\\s*([\\d,\\.]+)" },
+      { "fields": ["sum_insured", "annual_premium"], "regex": "^\\s*([\\d,\\.]+)\\s+([\\d,\\.]+)\\s+是\\s+\\d+\\s+終[⾝身]\\s*$" },
+      { "fields": ["premium_term"], "regex": "保費繳付期\\s*[:：]\\s*(\\d+)\\s*年" },
+      { "fields": ["annual_premium_total"], "regex": "投保時每年總保費.*?([\\d,\\.]+)\\s*$" },
+      { "fields": ["plan_name"], "regex": "^(宏摯家傳承保險計劃)$" }
+    ],
+    "plan_row": null
+  },
+  "tables": {
+    "years": {
+      "page_hints": ["說明‒退保價值及⾝故賠償", "保單年度終結"],
+      "fallback_hints": ["說明–退保價值及身故賠償", "保單年度終結"],
+      "exclude_keywords": ["款項提取"],
+      "cash": { "cols": { "year": 0, "premiums": 1, "guaranteed": 2, "terminal": 3, "total": 4 } },
+      "death": { "cols": { "year": 0, "premiums": 1, "guaranteed": 5, "terminal": 6, "total": 7 } }
+    },
+    "scenario": {
+      "page_hints": ["不同投資回報下的說", "保單年度終結"],
+      "exclude_keywords": ["款項提取"],
+      "cash": {
+        "title_kind": "退保價值",
+        "cols": { "year": 0, "premiums": 1, "guaranteed": 2, "worst_terminal": 3, "worst_total": 4, "best_terminal": 5, "best_total": 6 }
+      },
+      "death": {
+        "title_kind": "身故賠償",
+        "cols": { "year": 0, "premiums": 1, "guaranteed": 2, "worst_terminal": 4, "worst_total": 5, "best_terminal": 6, "best_total": 7 }
+      }
+    }
+  },
+  "key_periods": {
+    "cash": ["10", "20", "30", "65歲", "80歲", "100歲"],
+    "death": ["20", "30", "65歲", "80歲", "100歲"],
+    "scenario": ["10", "20", "30", "65歲", "80歲", "100歲"]
+  }
+}

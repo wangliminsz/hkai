@@ -67,6 +67,11 @@
       "type": "object",
       "description": "Regex extractors applied line-by-line to the first-page markdown. Each regex captures fields positionally into 'fields'.",
       "properties": {
+        "pages": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "description": "1-based page numbers whose text should feed first-page extractors. Use two pages when table dedup would otherwise drop the recipient header."
+        },
         "extractors": {
           "type": "array",
           "items": {
@@ -154,6 +159,7 @@
           "required": ["page_hints", "cash", "death"],
           "properties": {
             "page_hints": { "type": "array", "items": { "type": "string" } },
+            "exclude_keywords": { "type": "array", "items": { "type": "string" } },
             "cash": {
               "type": "object",
               "properties": {

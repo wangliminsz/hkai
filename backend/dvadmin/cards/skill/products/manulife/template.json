@@ -1,0 +1,497 @@
+{
+  "product": "manulife",
+  "name": "宏摯家傳承保險計劃 (Manulife)",
+  "meta": {
+    "title": "{copy.plan_short}",
+    "width": 1080,
+    "height": 1440,
+    "footer": "仅供说明参考 · 一切以保单条款为准",
+    "theme": "manulife-green",
+    "brand": "Manulife 宏利",
+    "company": "MNL"
+  },
+  "cover": {
+    "image": "assets/manulife-hero.jpg",
+    "overridable": [
+      "image"
+    ]
+  },
+  "copy": {
+    "label": "储蓄保险",
+    "plan_short": "宏挚传承",
+    "variant": "储蓄保险计划",
+    "plan_default": "宏利宏挚家传承保险计划",
+    "english_name": "Genesis Insurance Plan",
+    "audience": "中产 · 家庭 · 传承需求人群",
+    "audience_long": "希望以短期缴费建立长期储蓄、退休入息与跨代传承的家庭",
+    "hook": "长线增值 · 灵活提取",
+    "tagline": "储蓄保险 · 世代传承",
+    "product_positioning": "储蓄与财富传承",
+    "positioning_points": [
+      "保证现金价值 + 非保证终期红利，长线复利积累",
+      "无需退保即可提取，兼顾教育、退休与传承",
+      "七种保单货币，配合全球化资产配置"
+    ],
+    "preview_name": "陈先生",
+    "preview_gender": "男",
+    "preview_age": "30",
+    "preview_currency": "美元",
+    "preview_sum_insured": "30,000",
+    "preview_nominal_amount": "150,000",
+    "preview_annual_premium": "30,000",
+    "preview_premium_term": "5",
+    "preview_premium_total": "150,000"
+  },
+  "cards": [
+    {
+      "role": "hero",
+      "kicker": "封面 · Cover",
+      "overridable": [
+        "title",
+        "subtitle",
+        "salutation",
+        "hero_image"
+      ],
+      "bound_data": {
+        "eyebrow": "{copy.tagline}",
+        "title": "宏利-宏挚传承",
+        "title_zh_short": "宏利-宏挚传承",
+        "english_name": "{copy.english_name}",
+        "hook": "{copy.hook}",
+        "salutation": "{info.salutation}",
+        "audience": "{copy.audience}",
+        "age": "{info.age}",
+        "product_label": "{copy.label}",
+        "variant": "{copy.variant}",
+        "stats": [
+          {
+            "label": "年缴保费",
+            "value": "{info.annual_premium_fmt}",
+            "unit": "{info.currency}/年"
+          },
+          {
+            "label": "缴费年期",
+            "value": "{info.premium_term}",
+            "unit": "年"
+          },
+          {
+            "label": "保费总额",
+            "value": "{info.premium_total_fmt}",
+            "unit": "{info.currency}"
+          }
+        ]
+      },
+      "title": "宏挚传承储蓄保险"
+    },
+    {
+      "role": "summary",
+      "kicker": "摘要 · Summary",
+      "overridable": [
+        "subtitle"
+      ],
+      "bound_data": {
+        "eyebrow": "保障摘要",
+        "title": "一份保单 · 看懂核心",
+        "subtitle": "受保人 {info.name} · {copy.plan_short}",
+        "items": [
+          [
+            "受保人",
+            "{info.name}"
+          ],
+          [
+            "性别 / 年龄",
+            "{info.gender} / {info.age} 岁"
+          ],
+          [
+            "保单货币",
+            "{info.currency}"
+          ],
+          [
+            "名义金额",
+            "{info.nominal_amount} {info.currency}"
+          ],
+          [
+            "年缴保费",
+            "{info.annual_premium_fmt} {info.currency}/年"
+          ],
+          [
+            "缴费年期",
+            "{info.premium_term} 年"
+          ],
+          [
+            "保费总额",
+            "{info.premium_total_fmt} {info.currency}"
+          ],
+          [
+            "保障年期",
+            "{info.policy_term_display}"
+          ]
+        ]
+      }
+    },
+    {
+      "role": "numbers",
+      "kicker": "数据 · Key Numbers",
+      "overridable": [
+        "subtitle"
+      ],
+      "bound_data": {
+        "eyebrow": "4 个数字 · 读懂保单",
+        "title": "一眼读懂的关键",
+        "subtitle": "{info.age}岁 · {info.gender}",
+        "stats": [
+          {
+            "label": "年缴保费",
+            "value": "{info.annual_premium_fmt}",
+            "unit": "{info.currency}/年"
+          },
+          {
+            "label": "缴费年期",
+            "value": "{info.premium_term}",
+            "unit": "年"
+          },
+          {
+            "label": "保费总额",
+            "value": "{info.premium_total_fmt}",
+            "unit": "{info.currency}"
+          },
+          {
+            "label": "名义金额",
+            "value": "{info.nominal_amount}",
+            "unit": "{info.currency}"
+          }
+        ]
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "coverage",
+      "kicker": "保障 · Coverage",
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "保障重点",
+        "title": "保什么",
+        "subtitle": "保证现金价值 + 终期红利 + 灵活提取",
+        "headline": "{info.annual_premium_fmt}",
+        "headline_currency": "{info.currency}",
+        "headline_label": "每年投入保费",
+        "items": [
+          {
+            "k": "保证现金价值",
+            "v": "逐年递增",
+            "note": "写入合同，保单生效即开始积累"
+          },
+          {
+            "k": "非保证终期红利",
+            "v": "长线增值",
+            "note": "退保、身故或保单终止时一笔过派发"
+          },
+          {
+            "k": "七种保单货币",
+            "v": "自由转换",
+            "note": "美元/港元/人民币/加元/澳元/英镑/新加坡元"
+          },
+          {
+            "k": "无忧选",
+            "v": "定期非保证入息",
+            "note": "缴清保费后，无需退保即可收取"
+          },
+          {
+            "k": "终期红利锁定",
+            "v": "第 10 年起",
+            "note": "每年可锁定部分终期红利，积存生息"
+          },
+          {
+            "k": "身心守护预支保障",
+            "v": "最高 100%",
+            "note": "指定危疾/精神疾病可预支终期红利"
+          }
+        ]
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "chart",
+      "kicker": "图表 · Cash Value",
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "bar_chart",
+        "data_keys": [
+          "bars"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "时间 × 价值",
+        "title": "5 个节点 · 看懂增长",
+        "subtitle": "现金价值随保单年度稳步增长"
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "irr",
+      "kicker": "收益率 · IRR",
+      "overridable": [
+        "subtitle",
+        "narrative"
+      ],
+      "generated": {
+        "kind": "irr_pills",
+        "data_keys": [
+          "pills"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "长期收益率",
+        "title": "时间替你 · 累积复利",
+        "subtitle": "长线持有，复利效应逐步显现",
+        "narrative": "保证现金价值打底，非保证终期红利提供上行空间；所有情景下的预期总内部回报率上限约 6.50%（非保证），适合长线持有。"
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "reasons",
+      "kicker": "价值 · Reasons",
+      "overridable": [
+        "subtitle",
+        "reasons"
+      ],
+      "bound_data": {
+        "eyebrow": "为什么选这份保单",
+        "title": "4 个理由 · 说清价值",
+        "subtitle": "不是「保单有什么」，是「为什么选它」",
+        "reasons": [
+          {
+            "tag": "01",
+            "title": "短期缴费 · 终身复利",
+            "body": "{info.premium_term} 年缴清，保证现金价值 + 终期红利长线滚存"
+          },
+          {
+            "tag": "02",
+            "title": "保证打底 · 红利增强",
+            "body": "保证现金价值写入合同，非保证终期红利争取更高潜在回报"
+          },
+          {
+            "tag": "03",
+            "title": "无需退保 · 灵活提取",
+            "body": "无忧选、红利锁定、部分退保三种方式，应对教育/退休现金流"
+          },
+          {
+            "tag": "04",
+            "title": "七种货币 · 世代传承",
+            "body": "货币转换、更改受保人、后备受保人、保单承继人，规划跨代财富"
+          }
+        ]
+      },
+      "styles": [
+        "llm"
+      ]
+    },
+    {
+      "role": "letter",
+      "kicker": "信笺 · Letter",
+      "llm": {
+        "slot": "llm_letter"
+      },
+      "overridable": [
+        "body"
+      ],
+      "bound_data": {
+        "eyebrow": "致受保人",
+        "title": "致受保人的一封信",
+        "subtitle": "写给 {info.name} 的一段话",
+        "pullquote": "一份保单，是一句无需开口的承诺。",
+        "salutation": "{info.salutation}",
+        "body": "亲爱的 {info.name}：\n\n当您为这份保单签下名字，其实是在为未来的自己留一条从容的路。孩子的学费、退休后的生活费、想留给家人的那份心意，都不必等到某一天才仓促决定。\n\n宏挚传承用保证现金价值打底，再以非保证终期红利争取长线增长；需要现金时，可以透过无忧选、红利锁定或部分退保灵活安排，不必整张保单退掉。\n\n愿这份保单陪您走过不同人生阶段，也把选择权，稳稳留在您手里。"
+      }
+    },
+    {
+      "role": "essay",
+      "kicker": "随笔 · Essay",
+      "llm": {
+        "slot": "llm_essay"
+      },
+      "overridable": [
+        "body"
+      ],
+      "bound_data": {
+        "eyebrow": "保障与人生阶段",
+        "title": "教育、退休与传承",
+        "subtitle": "储蓄保险 / 长期投资 / 复利积累",
+        "pullquote": "把时间交给复利，把选择权留给自己。",
+        "body": "教育、退休、传承，看似三个人生议题，其实都指向同一件事：在需要的时候，有没有一笔可用的钱。\n\n宏挚传承的设计很朴素——先保证，再增长。保证现金价值写入合同，让底线清晰；非保证终期红利负责向上争取空间。缴费期结束后，您可以按需要提取，也可以让保单继续滚存。\n\n七种保单货币、更改受保人、后备受保人与保单承继人，则让这份保单不只为一代人服务。财富传承从来不是一句口号，而是一套可以提前写好的安排。"
+      }
+    },
+    {
+      "role": "company",
+      "kicker": "公司 · Company",
+      "overridable": [
+        "subtitle",
+        "items"
+      ],
+      "bound_data": {
+        "eyebrow": "承保公司",
+        "title": "宏利 · 环球保险集团",
+        "subtitle": "Manulife · 宏利金融附属公司",
+        "items": [
+          {
+            "tag": "01",
+            "title": "1887 年创立 · 环球布局",
+            "body": "宏利金融旗下保险集团，业务遍及加拿大、美国及亚洲"
+          },
+          {
+            "tag": "02",
+            "title": "香港授权保险人",
+            "body": "由宏利人寿保险（国际）有限公司承保，受香港保监局监管"
+          },
+          {
+            "tag": "03",
+            "title": "香港强积金主要服务商之一",
+            "body": "长期服务香港雇主与雇员，退休保障经验丰富"
+          },
+          {
+            "tag": "04",
+            "title": "全球化投资",
+            "body": "主要投资美国、欧洲及亚洲，债券+股票多元配置，分散风险"
+          },
+          {
+            "tag": "05",
+            "title": "七种保单货币",
+            "body": "美元/港元/人民币/加元/澳元/英镑/新加坡元，配合环球规划"
+          }
+        ]
+      },
+      "llm": {
+        "slot": "llm_letter"
+      }
+    },
+    {
+      "role": "cashvalue_table",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "数据 · Cash Value",
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "cashvalue_table",
+        "data_keys": [
+          "columns",
+          "rows",
+          "note"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "现金价值演示",
+        "title": "现金价值（现时假设）",
+        "subtitle": "保证 + 非保证终期红利 · 单位：{info.currency}"
+      }
+    },
+    {
+      "role": "scenario_table",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "情景 · Scenario",
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "scenario_table",
+        "data_keys": [
+          "columns",
+          "rows",
+          "note"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "不同投资回报情景",
+        "title": "投资回报情景对比（现金价值）",
+        "subtitle": "现金价值总额 · 单位：{info.currency}",
+        "note": "悲观/乐观基于现时假设投资回报每年约 ±1.5%；不代表实际回报上下限"
+      }
+    },
+    {
+      "role": "death_table",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "数据 · Death Benefit",
+      "overridable": [
+        "subtitle"
+      ],
+      "generated": {
+        "kind": "death_table",
+        "data_keys": [
+          "columns",
+          "rows",
+          "note"
+        ]
+      },
+      "bound_data": {
+        "eyebrow": "身故保障演示",
+        "title": "身故保障（现时假设）",
+        "subtitle": "保证身故赔偿 + 终期红利 · 单位：{info.currency}"
+      }
+    },
+    {
+      "role": "features",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "特点 · Features",
+      "bound_data": {
+        "eyebrow": "产品特点",
+        "title": "为什么选它",
+        "subtitle": "宏利宏挚家传承保险计划",
+        "items": [
+          "1 / 3 / 5 / 10 / 15 年缴费，保障终身",
+          "保证现金价值 + 非保证终期红利",
+          "第 10 年起可锁定终期红利，积存生息",
+          "无忧选：缴清保费后定期收取非保证入息",
+          "七种保单货币，第 3 年起可转换",
+          "更改受保人 / 后备受保人 / 保单承继人 / 保单分拆",
+          "第 2 个保单周年日后可享最多 2 年保费假期"
+        ]
+      }
+    },
+    {
+      "role": "risks",
+      "styles": [
+        "classic",
+        "guizang"
+      ],
+      "kicker": "提示 · Notice",
+      "bound_data": {
+        "eyebrow": "重要提示",
+        "title": "投保前必读",
+        "subtitle": "请务必理解以下风险",
+        "items": [
+          "终期红利为非保证，某些情况下可能为零",
+          "本产品为长线持有而设，提早退保可能蒙受重大损失",
+          "保单货币非本地货币时，汇率波动会影响保费与利益",
+          "保费假期期间，所有保费供款及保证现金价值将被暂时冻结",
+          "身心守护预支保障设有 1 年等候期及不保事项",
+          "冷静期为 21 个历日；一切以保单条款为准"
+        ]
+      }
+    }
+  ]
+}

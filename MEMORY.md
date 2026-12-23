@@ -3190,6 +3190,14 @@ journalctl -u hkins-worker@fund-analysis -n 50 --no-pager
   卡片总数仍为 11，`/detect` 预览索引不变；成人计划书（37 ANB，10 年缴 15,284）已实测 11 张渲染通过。
 - 模板编辑器预览也按 `copy.preview_age` 走 `variant.age_rules`：CIM 预览年龄 6 显示儿童卡；
   把 `preview_age` 改成 36 后，第 3/5 张会预览成人变体（`preview.py` 已应用 `variants` 深合并）。
+- **2026-12-23 宏利「宏挚传承」模板**：新增 `products/manulife/`（parser + 15 卡模板 + 绿色主题 + 封面图）。
+  计划书首页字段：拟受保人 / 性别/年龄/收费标准 / 货币 / 名义金额 / 年保费 / 缴费期 / 年总保费；
+  5 年缴 30,000/年、名义 150,000、总保费 150,000。
+  `parser.json first_page.pages=[1,2]` 避开单页表格去重吞掉受保人抬头；`extract_proposal.py` 支持 parser 的
+  `first_page.pages` 与 scenario `page_hints/exclude_keywords`；`clean_text` 增加「擬受保」「計劃摘要」终止词。
+  `init_card_companies` 增加 `MNL`；`ai_draft` 增加 MNL 品牌预设；`llm-themes.json` 增加 `manulife-green`。
+  无 LLM 时 letter/essay 回退模板 `bound_data.body`（`build_templated_cards.py`）。
+
 
 
 

@@ -53,5 +53,24 @@
     "accent2-rgb": "179,18,31",
     "cover-band":  "#0E3B2E",
     "dark":        false
+  },
+  "manulife-green": {
+    "label": "宏利 绿",
+    "description": "Manulife 品牌绿 (#00A758) + 深墨绿封面带，米白底内容，稳健而有生命力。",
+    "paper":       "#F7F8F4",
+    "paper-2":     "#E9EEE6",
+    "ink":         "#102A1B",
+    "ink-2":       "#173D28",
+    "muted":       "#5C6B60",
+    "line":        "rgba(16,42,27,.14)",
+    "accent":      "#00A758",
+    "accent-2":    "#006341",
+    "accent-soft": "#DDF2E6",
+    "ink-rgb":     "16,42,27",
+    "paper-rgb":   "247,248,244",
+    "accent-rgb":  "0,167,88",
+    "accent2-rgb": "0,99,65",
+    "cover-band":  "#062A1C",
+    "dark":        false
   }
 }

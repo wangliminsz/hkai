@@ -44,6 +44,12 @@ _COMPANY_PRESETS = {
         "cover_layout": "",
         "keywords": ["萬通", "万通", "YF LIFE"],
     },
+    "MNL": {
+        "brand": "Manulife 宏利",
+        "theme": "manulife-green",
+        "cover_layout": "",
+        "keywords": ["MANULIFE", "宏利", "宏摯", "宏挚"],
+    },
 }
 
 
